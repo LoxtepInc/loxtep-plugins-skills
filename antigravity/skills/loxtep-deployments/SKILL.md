@@ -20,19 +20,24 @@ and inspect runtime mappings.
 
 When a deployment changes node parallelism, read the target's canonical schemas
 and existing native registration first. Controls introduced by Loxtep #5250 and
-SDK/CLI #134 use top-level node `execution`; confirm those capabilities are
-deployed rather than assuming a local schema proves runtime support. Use
-`data-workflows` for choosing the pattern and authoring the setting.
+SDK/CLI #134 use top-level node `execution`; #5446 applies fanout and
+partitioning at the shared stream layer for every stream consumer, including
+routes. Confirm those capabilities are deployed rather than assuming a local
+schema proves runtime support. Use `data-workflows` for choosing the pattern and
+authoring the setting.
 
 - **Fanout:** one stream and one checkpoint; multiple invocations converge to
   it. `instances` includes the processing parent. Preserve the logical bot and
   checkpoint when changing the supported fanout count.
 - **Partitioning:** fixed workers split key ownership and each maintains its own
-  checkpoint. Deployment generates the worker set; customers do not supply
-  worker indexes, generated bot IDs or checkpoint locations. An established
-  layout change requires a supported transition, including returning multiple
-  partitions to one worker. Use `loxtep_build` → `transition_partitions` on the
-  exact instance: preview first, save the desired execution count, then apply
+  checkpoint. `key` is `event_id`, `mongodb_document_id`, or payload `fields`
+  with optional `on_missing` (`error` default, or `event_id`). Deployment
+  generates the worker set; customers do not supply worker indexes, generated
+  bot IDs or checkpoint locations. An established layout change requires a
+  supported transition, including returning multiple partitions to one worker.
+  Use `loxtep_build` → `transition_partitions` on the exact instance with
+  `node_id` (or legacy `connection_id` — exactly one), `instance_id`, and
+  `partition_count`. Preview first, save the desired execution count, then apply
   the returned plan_token. It pauses the old group, waits for idle, preserves
   its cursors, seeds replacement workers at the oldest committed checkpoint,
   commits ownership and unpauses. Reprocessing requires owner authorization.
@@ -43,7 +48,8 @@ deployed rather than assuming a local schema proves runtime support. Use
 
 After an authorized deployment, read `loxtep_observe` → `list_observe_bots` on
 the exact target instance. Compare `execution_settings` configured deployment
-snapshot with effective native mode, count, key and checkpoint model. Check the
+snapshot with effective native mode, count, key, checkpoint model and workers.
+Runtime mappings store `execution_effective` on registered bots. Check the
 complete worker set: fanout has one logical checkpoint, partitioning has an
 independent checkpoint for each worker. Unknown, incomplete or mismatched values
 remain unresolved; a Studio draft or successful deployment status is not enough.

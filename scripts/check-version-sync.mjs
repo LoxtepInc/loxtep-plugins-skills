@@ -23,6 +23,7 @@ const VERSION_SOURCES = [
   { path: '.cursor-plugin/marketplace.json', versionPath: ['version'] },
   { path: 'claude/.claude-plugin/plugin.json', versionPath: ['version'] },
   { path: 'cursor/.cursor-plugin/plugin.json', versionPath: ['version'] },
+  { path: 'antigravity/plugin.json', versionPath: ['version'] },
   { path: 'server.json', versionPath: ['version'] },
 ];
 
@@ -105,7 +106,7 @@ if (unique.length > 1) {
 }
 
 // Provider clients that ship skills but no plugin.json today — document, don't invent.
-const skillOnlyClients = ['codex', 'kiro', 'antigravity', 'opencode'];
+const skillOnlyClients = ['codex', 'kiro', 'opencode'];
 for (const client of skillOnlyClients) {
   const pluginJsonCandidates = [
     `${client}/.codex-plugin/plugin.json`,

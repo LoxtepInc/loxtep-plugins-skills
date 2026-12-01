@@ -1,0 +1,33 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "loxtep",
+  "displayName": "Loxtep",
+  "version": "1.1.41",
+  "description": "The AI-first, governed data layer for your business, in Antigravity. Connect your data (Postgres, Shopify, Stripe, webhooks) and query it from your agent over hosted MCP, with audit and field masking on by default.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Connect a Postgres source and list the governed data products I can query",
+    "Search the catalog for customer orders and explain the lineage",
+    "Show my Loxtep permissions and the hosted MCP tools I can call"
+  ],
+  "author": {
+    "name": "Loxtep",
+    "url": "https://loxtep.io"
+  },
+  "homepage": "https://github.com/LoxtepInc/loxtep-plugins-skills/tree/main/antigravity",
+  "repository": "https://github.com/LoxtepInc/loxtep-plugins-skills",
+  "license": "MIT",
+  "keywords": [
+    "data-products",
+    "event-streaming",
+    "data-governance",
+    "semantic-layer",
+    "ai-context",
+    "lineage",
+    "mcp",
+    "real-time",
+    "catalog",
+    "sql-analytics",
+    "antigravity"
+  ]
+}
