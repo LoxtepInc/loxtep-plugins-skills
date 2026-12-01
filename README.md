@@ -186,20 +186,29 @@ See [`opencode/README.md`](opencode/README.md) for details.
 
 ### Codex
 
-Add to `~/.codex/config.toml` (see `codex/config.snippet.toml`):
+Preferred:
+
+```bash
+codex plugin marketplace add LoxtepInc/loxtep-plugins-skills
+codex plugin add loxtep-codex@loxtep
+```
+
+That installs hosted MCP and the Codex skills. Sign in when Codex asks, or run `codex mcp login loxtep`.
+
+Manual MCP config still works. Add this to `~/.codex/config.toml` (see `codex/config.snippet.toml`):
 
 ```toml
 [mcp_servers.loxtep]
 url = "https://mcp.loxtep.io/ai/mcp/stream"
 ```
 
-Authenticate on first use (or explicitly):
+Then:
 
 ```bash
 codex mcp login loxtep
 ```
 
-Install skills (user-global):
+Skills without the plugin:
 
 ```bash
 mkdir -p ~/.agents/skills
@@ -328,7 +337,7 @@ plugin **or** `npx skills` — to avoid duplicate skill copies.
 | **OpenCode** | OpenCode | [opencode/](opencode/) | `opencode.json` (`type: remote`) + 29 skills. Native OAuth. |
 | **Kiro** | Kiro IDE | [kiro/](kiro/) | Kiro Power (`kiro/power/`) or MCP config. 29 skills + 13 steering guides. |
 | **Antigravity** | Google Antigravity | [antigravity/](antigravity/) | Native `serverUrl` MCP + OAuth. 29 skills in `~/.gemini/skills/`. |
-| **Codex** | OpenAI Codex | [codex/](codex/) | `~/.codex/config.toml` + skills in `~/.agents/skills/`. Native OAuth. |
+| **Codex** | OpenAI Codex | [codex/](codex/) | `codex plugin add loxtep-codex@loxtep`, or `~/.codex/config.toml` plus `codex mcp login loxtep`. |
 | **Grok** | Grok | [grok/](grok/) | User-marketplace plugin or generated skill bundles; hosted MCP + OAuth. |
 
 ## Repository layout

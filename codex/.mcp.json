@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "loxtep": {
+      "type": "streamable-http",
+      "url": "https://mcp.loxtep.io/ai/mcp/stream"
+    }
+  }
+}

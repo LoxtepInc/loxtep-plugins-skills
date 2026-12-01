@@ -1,0 +1,46 @@
+{
+  "name": "loxtep",
+  "description": "Loxtep — the AI-first, governed data layer for your business. Connect your data and query it from your AI tool over a hosted MCP server, with audit and field masking on by default.",
+  "version": "1.1.41",
+  "owner": {
+    "name": "Loxtep",
+    "email": "support@loxtep.io"
+  },
+  "interface": {
+    "displayName": "Loxtep"
+  },
+  "plugins": [
+    {
+      "name": "loxtep-codex",
+      "source": {
+        "source": "local",
+        "path": "./codex"
+      },
+      "description": "Loxtep for Codex — the AI-first governed data layer. Hosted MCP at mcp.loxtep.io, skills, and OAuth login. Install this entry for Codex.",
+      "version": "1.1.41",
+      "author": {
+        "name": "Loxtep"
+      },
+      "homepage": "https://github.com/LoxtepInc/loxtep-plugins-skills/tree/main/codex",
+      "repository": "https://github.com/LoxtepInc/loxtep-plugins-skills",
+      "keywords": [
+        "data-products",
+        "event-streaming",
+        "data-governance",
+        "semantic-layer",
+        "ai-context",
+        "lineage",
+        "mcp",
+        "real-time",
+        "catalog",
+        "sql-analytics",
+        "codex"
+      ],
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

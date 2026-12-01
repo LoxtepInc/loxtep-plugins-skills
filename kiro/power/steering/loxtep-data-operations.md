@@ -57,11 +57,13 @@ failure. A partial query is not complete endpoint evidence.
   higher count does not fix source throttling or a failed destination. Check
   ordering/replay requirements before recommending either pattern. Established
   partition-layout changes use `loxtep_build` → `transition_partitions` on an
-  explicitly selected instance. Preview and save desired execution before apply.
-  The operation pauses, waits for idle, preserves old checkpoints, seeds new
-  workers from the oldest committed position, switches ownership and unpauses.
-  Obtain authorization for resulting reprocessing. Retry incomplete phases with
-  the same token/count; never manually unpause or edit the pending group. Report
+  explicitly selected instance, with `node_id` (or legacy `connection_id` —
+  exactly one), `instance_id`, and `partition_count`. Any stream node, not only
+  MongoDB lookup. Preview and save desired execution before apply. The operation
+  pauses, waits for idle, preserves old checkpoints, seeds new workers from the
+  oldest committed position, switches ownership and unpauses. Obtain
+  authorization for resulting reprocessing. Retry incomplete phases with the
+  same token/count; never manually unpause or edit the pending group. Report
   `native_cutover_unavailable` when the instance lacks the native API. Do not
   change group identity or reset cursors to evade a transition guard.
 - **Replay / historical repair:** hand off to `loxtep-replay-and-recovery` with
