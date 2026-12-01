@@ -852,11 +852,14 @@ is rejected when another writer saved the checkpoint after the reset read it;
 details `{attempted_revision, expected_prior_revision}`; handler does not retry
 internally; shipped message at `reset-connection-backfill.ts:648-651` tells the
 caller to read it again and retry the reset); 404 `bot_not_found` / `archived` /
-`project_not_found`; 400 `not_backfill` / `config`; 502 `unavailable`; 500
-`audit_failed` (the checkpoint write already happened, or the checkpoint was
-already empty, and the audit record failed). These REST and MCP calls were not
-run in this docs pass — treat the codes as read from the shipped handler,
-unverified against a live environment.
+`project_not_found`; 400 `not_backfill` / `config`; 400 non-JSON string body
+that reaches the validator (`error.message` is `Request body is not valid JSON`,
+`error.details.code` is `VALIDATION_ERROR`, `error.details.message` is
+`Request body is not valid JSON`, `error.details.validator_code` is
+`INVALID_JSON`); 502 `unavailable`; 500 `audit_failed` (the checkpoint write
+already happened, or the checkpoint was already empty, and the audit record
+failed). These REST and MCP calls were not run in this docs pass — treat the
+codes as read from the shipped handler, unverified against a live environment.
 
 ## Pitfalls
 

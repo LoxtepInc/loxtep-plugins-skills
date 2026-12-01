@@ -110,9 +110,14 @@ promotion.
    schemas, proposal accept, apply, data-product normalize, and schema cache
    sync keep it. An object, array, or empty string is HTTP 400. The target shape
    does not have to exist. The SDK still has no reference field. Studio has no
-   picker. Graph sync reads `references_shape` as the target node scope and does
-   not resolve it to a data product. Postgres and MySQL source foreign keys are
-   read from the database catalog as `references_shape`. Mark identifiers with
+   picker. Also set `reference_cardinality` (`one`, `zero_or_one`,
+   `one_or_more`, or `zero_or_more`) on every `references_shape` field. MCP
+   `SchemaFieldSchema` accepts it. **Meaning → Shapes** and **Edit shape** write
+   **References** and **Cardinality**. That check is a suggestion at In Progress
+   and blocks Ready at the standard tier and above unless the org turns it off.
+   Graph sync reads `references_shape` as the target node scope and does not
+   resolve it to a data product. Postgres and MySQL source foreign keys are read
+   from the database catalog as `references_shape`. Mark identifiers with
    `is_primary_key` (or `schema.key`) on the **data-product schema** path, or
    rely on Postgres / MySQL catalog PRIMARY KEY flags cached on the connector
    (tier B: `postgres`, `postgresql`, `mysql`, `mysql-source` only). JSON Schema
@@ -279,11 +284,14 @@ Do not claim full MCP↔SDK parity for namespace mappings or
   `references_shape` as a non-empty string. REST and MCP shape schemas, proposal
   accept, apply, normalize, and schema cache sync keep it; an object, array, or
   empty string is HTTP 400. The target shape does not have to exist. The SDK
-  still has no reference field, and Studio has no picker. Graph sync reads
-  `references_shape` as the target node scope and does not resolve it to a data
-  product. Postgres and MySQL source FKs are read from the database catalog.
-  Duplicate FKs on one column fail Test / listing / sync
-  (`AMBIGUOUS_CATALOG_FK`); fix the source constraint.
+  still has no reference field, and Studio has no picker. Set
+  `reference_cardinality` (`one`, `zero_or_one`, `one_or_more`, or
+  `zero_or_more`) on every `references_shape` field. **Meaning → Shapes** and
+  **Edit shape** write it. Graph sync reads `references_shape` as the target
+  node scope and does not resolve it to a data product. Postgres and MySQL
+  source FKs are read from the database catalog. Duplicate FKs on one column
+  fail Test / listing / sync (`AMBIGUOUS_CATALOG_FK`); fix the source
+  constraint.
 - **Confusing with loxtep-ontology:** That Agent-Scope Skill is for MCP CRUD
   operations on ontology entities. This Agent-Scope Skill is the _methodology_
   for deciding what to create.

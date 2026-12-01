@@ -1,8 +1,11 @@
 # User stories → Customer MCP (Loxtep monorepo index)
 
-> **Canonical customer skill bundles live in `loxtep-plugins-skills`**
-> (`cursor/skills/`, `claude/skills/`, etc.). Files under `.agents/skills/` in
-> this repo are for internal dev only — sync to plugins-skills via
+> **Product skill prose** in this repo is `.agents/skills/<slug>/SKILL.md`.
+> `POST /ai/mcp/stream` publishes the 29 skills in `PLATFORM_SKILL_DEFINITIONS`
+> (Skills over MCP, SEP-2640) from the AgentCore mirror of those files. Clients
+> that do not load skills from the server install the same prose from
+> `loxtep-plugins-skills` (`cursor/skills/`, `claude/skills/`, and the other
+> client directories). Sync that checkout with
 > `PLUGINS_SKILLS_ROOT=/path/to/loxtep-plugins-skills node scripts/sync-skills-to-plugins-skills.mjs`
 > (`PLUGINS_SKILLS_ROOT` is required; there is no default sibling path).
 >

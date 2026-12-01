@@ -84,10 +84,15 @@ MCP `SchemaFieldSchema`, proposal accept, `apply_definition_proposal`,
 data-product schema normalize, and schema cache sync keep it. An object, array,
 or empty string is HTTP 400, not dropped. The target shape does not have to
 exist. The SDK still has no `references_shape` or `is_primary_key` field. Studio
-has no picker. Graph sync reads `references_shape` as the target node scope and
-does not resolve it to a data product. Postgres and MySQL source foreign keys
-are still read from the database catalog as `references_shape` on the connector
-cache. Bootstrap induction tables are single-table, so a declared
+has no picker. On a field with `references_shape`, set `reference_cardinality`
+to `one`, `zero_or_one`, `one_or_more`, or `zero_or_more`. MCP
+`SchemaFieldSchema` accepts it. **Meaning → Shapes** and **Edit shape** write
+**References** and **Cardinality**. Cardinality is a suggestion at In Progress
+and blocks Ready at the standard tier and above unless the org turns
+`reference-cardinality` off. Graph sync reads `references_shape` as the target
+node scope and does not resolve it to a data product. Postgres and MySQL source
+foreign keys are still read from the database catalog as `references_shape` on
+the connector cache. Bootstrap induction tables are single-table, so a declared
 `references_shape` whose target is not in the same batch still resolves as not
 in the induction batch.
 

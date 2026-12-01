@@ -36,13 +36,48 @@ Entity context and decision traces.
    related_entities, source.
 2. Append-only — each call creates a new context snapshot (no overwrite).
 
+### Flow — Check semantic readiness before analytics
+
+Use `loxtep_context` with `operation: check_context_readiness`, explicit
+`data_product_ids` (one to three), and optional `metric_names` and
+`relationship_roles`. For a question, use
+`operation: check_question_answerability` with the same product scope and
+`question`.
+
+The initial question form is an exact governed metric name or alias, optionally
+prefixed by “Show”, “What is”, or “Give me”, optionally followed by “by” and one
+reviewed field. Other questions return `unverified`. Resolve returned ambiguity
+choices; do not choose a relationship role from field-name similarity.
+
+These operations read published metadata only. They execute no analytical SQL,
+create no review work and return `execution_authorized: false`, including when
+`decision.status` is `ready`. Evidence must be reassembled and permissions
+checked again at execution. Cross-product aggregation remains blocked until the
+execution path proves join keys and grain. These additions are pending
+deployment.
+
 ### Flow — Unified context query
 
-1. `query_context` with `query` (natural language question).
-2. Optionally restrict with `backends: ["graph", "vector"]` to limit search
-   scope.
-3. Response includes synthesized `answer`, `confidence` score, `sources`
-   (citations), and execution `plan`.
+1. Call `query_context` with `query`. Optionally supply one to three UUIDs in
+   `data_product_ids` to bound product scope.
+2. In enforced organizations, the server selects reviewed semantic IDs,
+   validates metric grain and complete join keys, rechecks evidence and
+   authorization, and executes through the warehouse policy gate. Backend
+   overrides cannot bypass it.
+3. Read `answerability`, `outcome`, and `grounding` alongside `answer`. A
+   receipt records the meaning used; it cannot authorize another query. Partial,
+   empty, cancelled, and unavailable results are distinct. Do not present a
+   partial total as complete or replace a blocked result with an ungrounded
+   estimate.
+4. Ask the user to choose returned clarification options. For meaning blockers,
+   use the existing Meaning inbox. Retry the original question after review; the
+   server assembles fresh evidence. Preflight and infrastructure failures create
+   no meaning work.
+5. Rollout is server-owned: off, shadow (no extra analytical execution),
+   enforced, or disabled rollback. These changes require backend deployment. SDK
+   methods are `client.context.query`, `checkReadiness`, and
+   `checkAnswerability` in Node; Python uses `query`, `check_readiness`, and
+   `check_answerability`.
 
 ### Flow — Record decision trace
 
@@ -138,17 +173,19 @@ outage. Seed a demo org; do not “fix” Corporate emptiness.
 
 ## MCP mapping
 
-| `operation`             | Scope        | Action |
-| ----------------------- | ------------ | ------ |
-| `get_entity_context`    | organization | read   |
-| `query_entity_context`  | organization | read   |
-| `create_entity_context` | organization | write  |
-| `list_decision_traces`  | organization | read   |
-| `query_context`         | organization | read   |
-| `record_decision_trace` | organization | write  |
-| `run_mining_pass`       | organization | write  |
-| `list_candidates`       | organization | read   |
-| `act_on_candidate`      | organization | write  |
+| `operation`                    | Scope        | Action |
+| ------------------------------ | ------------ | ------ |
+| `get_entity_context`           | organization | read   |
+| `query_entity_context`         | organization | read   |
+| `create_entity_context`        | organization | write  |
+| `list_decision_traces`         | organization | read   |
+| `query_context`                | organization | read   |
+| `check_context_readiness`      | organization | read   |
+| `check_question_answerability` | organization | read   |
+| `record_decision_trace`        | organization | write  |
+| `run_mining_pass`              | organization | write  |
+| `list_candidates`              | organization | read   |
+| `act_on_candidate`             | organization | write  |
 
 ## Pitfalls
 

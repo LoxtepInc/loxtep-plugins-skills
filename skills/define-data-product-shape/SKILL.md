@@ -45,7 +45,13 @@ separate.
    provenance, sampling window, and coverage limitations.
 4. `submit_shape_proposal` with `base_definition_revision` from the evidence
    revision. Include evidence refs, rationale, uncertainty, conflicts, and
-   unresolved decisions.
+   unresolved decisions. Declare Shape waist fields on `proposed_definition`:
+   `grain` (what one row represents), `temporal_mode` (`current_state` | `event`
+   | `scd2` | `as_of_snapshot`; SCD2 also needs `valid_from_field` /
+   `valid_to_field`), and `reference_cardinality` on every `references_shape`
+   field (`one` | `zero_or_one` | `one_or_more` | `zero_or_more`). These are
+   suggestions at In Progress and required for Ready when the org policy blocks
+   those gates.
 5. An authorized principal calls `approve_definition_proposal` for that exact
    revision. Revising cancels the approval.
 6. `apply_definition_proposal`. The response includes `catalog_snapshot`.
@@ -101,16 +107,16 @@ persisted data or a consumer's adoption of a new contract.
 
 Iceberg reads the catalog snapshot. The other records are not a second schema.
 
-| Record             | Store                                      | What it decides                                                              |
-| ------------------ | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| Proposal           | `semantic_proposals`                       | Draft shape, or a separate semantic-bindings draft                           |
-| Shape              | `domain_schemas`, `domain_schema_versions` | Versioned fields. `is_primary_key` is the identity                           |
-| Application        | `data_product_schema_applications`         | The one shape version pinned to this product                                 |
-| Catalog snapshot   | `data_products.schema`                     | `schema.fields`, `schema.entities`, `schema.key`. Iceberg reads this         |
-| Contract           | `data_contracts.schema_ref`                | Names a shape version. Creating a contract does not apply it                 |
-| Source observation | `source_schema_versions`                   | Evidence from a source. Not the product shape                                |
-| Workflow copy      | validation node `rules.schema`             | Copy taken at deploy. A later shape change reaches it on the next deploy     |
-| Iceberg table      | instance storage                           | Built from the catalog snapshot. `schema.key` is sent as `identifier_fields` |
+| Record             | Store                                      | What it decides                                                                                    |
+| ------------------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Proposal           | `semantic_proposals`                       | Draft shape, or a separate semantic-bindings draft                                                 |
+| Shape              | `domain_schemas`, `domain_schema_versions` | Versioned fields and definition waist (`grain`, `temporal_mode`). `is_primary_key` is the identity |
+| Application        | `data_product_schema_applications`         | The one shape version pinned to this product                                                       |
+| Catalog snapshot   | `data_products.schema`                     | `schema.fields`, `schema.entities`, `schema.key`. Iceberg reads this                               |
+| Contract           | `data_contracts.schema_ref`                | Names a shape version. Creating a contract does not apply it                                       |
+| Source observation | `source_schema_versions`                   | Evidence from a source. Not the product shape                                                      |
+| Workflow copy      | validation node `rules.schema`             | Copy taken at deploy. A later shape change reaches it on the next deploy                           |
+| Iceberg table      | instance storage                           | Built from the catalog snapshot. `schema.key` is sent as `identifier_fields`                       |
 
 `query_trigger.primary_key` is the field list a SQL trigger concatenates into
 `lx__id`. It does not set the product storage key.
@@ -169,10 +175,13 @@ requirement.
   does not need to exist. The SDK still has no `references_shape` or
   `is_primary_key` field. Studio has no picker. Graph sync reads
   `references_shape` as the target node scope and does not resolve it to a data
-  product. Do not treat a `_id` suffix as a key or foreign key. Postgres and
-  MySQL source FKs are read from the database catalog. A column with FOREIGN KEY
-  constraints to two tables is refused (`AMBIGUOUS_CATALOG_FK`); drop or fix the
-  duplicate constraint before Test / listing / sync. If both `schema.key` and
+  product. Also set `reference_cardinality` (`one`, `zero_or_one`,
+  `one_or_more`, or `zero_or_more`) on every `references_shape` field. **Meaning
+  → Shapes** and **Edit shape** write **References** and **Cardinality**. Do not
+  treat a `_id` suffix as a key or foreign key. Postgres and MySQL source FKs
+  are read from the database catalog. A column with FOREIGN KEY constraints to
+  two tables is refused (`AMBIGUOUS_CATALOG_FK`); drop or fix the duplicate
+  constraint before Test / listing / sync. If both `schema.key` and
   `is_primary_key` are present they must name the same fields; semantic
   bootstrap throws `DeclaredKeyConflictError` instead of unioning them.
   Recovery: (a) if a shape is applied, `get_definition_status` reports a

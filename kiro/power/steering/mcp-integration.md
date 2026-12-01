@@ -63,13 +63,17 @@ arguments. Example:
 }
 ```
 
-**Scope:** `project`-scoped operations require `project_id` in the same payload;
-`organization`-scoped operations may accept optional `domain_id`. Orient first
-with `loxtep_session` → `get_current_user`, then `get_platform_model`, before
-passing a `project_id`. Prefer `instance_id` when the org has multiple
-instances. Read MCP resource
+**Scope:** `project`-scoped operations take `project_id`. `organization`-scoped
+operations may accept optional `domain_id`. Orient first with `loxtep_session` →
+`get_current_user`, then `get_platform_model`. Pin the session with
+`bind_workspace` (both `project_id` and `instance_id`) or headers
+`X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id`. Omitted pins inherit that
+bind. An explicit argument overrides it. A partial pin, a disagreement with the
+stored session, a foreign organization, or an instance other than the project's
+instance fails the call. Read MCP resource
 `loxtep://workspace_context?project_id=…&instance_id=…` for a design-time
-inventory — tools do **not** inherit those ids automatically.
+inventory. Reading it does not set the bind. Hosted MCP does not read
+`.loxtep/project.json` to choose a project or instance.
 
 **Scope vocabulary:** MCP `scope: global` means catalog tools (e.g.
 `list_connector_types`). ADR “global” means the org control plane. Runtime

@@ -37,7 +37,15 @@ environment, target, affected scope and requested outcome before mutation.
 - **Rewind a consumer:** use `reset_backfill` only for an intentional replay
   from the position that operation actually supports. Inspect its current input
   schema; never assume it accepts arbitrary bounds. Preserve live capture's
-  resume token and unrelated consumer checkpoints.
+  resume token and unrelated consumer checkpoints. `reset_backfill` clears only
+  `native-source-checkpoint:backfill:<connection_id>`. An intentional MongoDB
+  CDC resume-token change, or a queue-reader checkpoint rewind, is
+  `loxtep_observe` `set_node_checkpoint`, handed to **`data-workflows`**. Pause
+  the node and wait until it is idle. Pass `expected_revision` for MongoDB or
+  `expected_checkpoint` for one queue, and `confirm: true`. The node stays
+  paused. Do not invent a resume token. Read the current position with
+  `get_node_checkpoint` (**`loxtep-queue-tracing`**). See
+  [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
 - **Repair Iceberg:** inspect the exact product's catalog key, writer binding,
   snapshots and current job before requesting its native rebuild. A working
   source-to-product stream does not need to be rebuilt merely because table
@@ -86,7 +94,10 @@ Bots remain independent consumers with their own checkpoints. A recovery plan
 does not introduce shared run flags, cross-node count barriers, or an automatic
 global publication pause. Use actual native policy and owner requirements for
 release/cutover decisions. Keep invalid-event disposition distinct from source
-position failures such as an invalid resume token; follow the native contract.
+position failures such as an invalid resume token. Follow the native contract in
+[Node source checkpoints](../../../docs/observe/source-checkpoints.md). A
+rejected token is not repaired by writing a guessed token or by deleting the
+checkpoint.
 
 ## Execute and observe
 
