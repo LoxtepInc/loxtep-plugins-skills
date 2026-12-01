@@ -34,6 +34,12 @@ happened at the system level.
 - Knowledge of the instance **namespace** — ask the user, or derive from CLI
   `loxtep instances stream-config` / REST stream-config / SDK
   `client.workspace.instances.get_stream_config`, not from MCP `list_instances`
+- In Studio, Observe follows the **deploy pin**, not the editing pin. Pass that
+  deploy-pin `instance_id` on Observe calls. Switching the editing pin does not
+  retarget Observe, and a missing deploy pin is refused rather than replaced by
+  the editing workspace. When the pins differ, `studio-pin-banner` reads
+  `You are editing on <editing name>. Deploys and Observe use <deploy name>.`
+  See **`loxtep-deployments`**, Studio pins.
 
 ## Queue naming conventions
 
@@ -356,6 +362,38 @@ not live captures.
   stopped (`no_upstream`, `source_history_not_enabled`, …). Retained queue
   events still need `read_queue_events`; trace only sees events in history.
 
+## `get_node_checkpoint`
+
+Read a node's source position with `loxtep_observe` operation
+`get_node_checkpoint`. Pass the deployed `instance_id` and the registered
+`bot_id`. The read does not migrate state and does not change it. Attribute the
+call to `loxtep-queue-tracing`.
+
+MongoDB CDC capture returns `kind: mongodb_cdc`. `location` is `node` when the
+position is on `checkpoints.read[<system source>].checkpoint`, `legacy` when
+only `native-source-checkpoint:cdc:<connection_id>` remains, or `empty` when
+neither store has a checkpoint. `revision` is `0` when the checkpoint is empty.
+Resume tokens are opaque MongoDB Extended JSON (`_data`, and `_typeBits` when
+the driver stored it). Do not invent a token from a time or a queue EID.
+
+A queue reader returns `kind: rstreams` and `position`, a map of each configured
+queue to its current EID, or `null` before the first read.
+
+Saving a position is `set_node_checkpoint` in **`data-workflows`**. The node
+must be paused and idle, and the save requires `confirm: true`. See
+[Node source checkpoints](../../../docs/observe/source-checkpoints.md).
+
+Example call shape (unverified):
+
+```json
+{
+  "operation": "get_node_checkpoint",
+  "instance_id": "<deployed-instance-uuid>",
+  "bot_id": "<registered-node-id>",
+  "_metadata": { "skill_name": "loxtep-queue-tracing" }
+}
+```
+
 ## MCP operations used
 
 | Operation             | Facade             | Purpose                                   |
@@ -363,6 +401,7 @@ not live captures.
 | `read_queue_events`   | `loxtep_observe`   | Read actual event payloads from any queue |
 | `trace_iceberg_event` | `loxtep_observe`   | Walk one event upstream over history      |
 | `get_queue_info`      | `loxtep_observe`   | Get queue metadata for a data product     |
+| `get_node_checkpoint` | `loxtep_observe`   | Read the node source checkpoint           |
 | `get_runtime_mapping` | `loxtep_build`     | Resolve deployed queue/bot names          |
 | `list_instances`      | `loxtep_workspace` | Confirm instance_id / status / type       |
 
@@ -386,6 +425,10 @@ not live captures.
   removed, its queues won't exist in the runtime.
 - **Event retention:** Queues retain events based on the instance's retention
   policy. Very old events may be unavailable.
+- **Do not invent a MongoDB resume token.** `get_node_checkpoint` returns the
+  stored token. A queue EID, a timestamp, or a guessed `_data` string is not a
+  token. Hand an intentional change to **`data-workflows`**
+  `set_node_checkpoint`.
 
 ## Skill attribution (required)
 

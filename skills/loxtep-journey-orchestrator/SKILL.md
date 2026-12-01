@@ -39,9 +39,13 @@ Do not create a new approval merely because work resumed. Read current artifact
 state and the actual native policy for any decision still required.
 
 - **New integration:** follow Connect below, then `data-workflows`. Establish
-  grain, keys, ordering, delete/partial-update semantics, contract references
-  and destination acceptance before authoring. Keep project-specific decisions
-  in the project's rules/contracts, not shared platform skills.
+  grain, keys, temporal mode, reference cardinality, ordering,
+  delete/partial-update semantics, contract references and destination
+  acceptance before authoring. Declare `grain` / `temporal_mode` /
+  `reference_cardinality` on the Shape (`define-data-product-shape`). They are
+  suggestions at In Progress. Ready blocks on them when the org policy blocks
+  those gates. Keep project-specific decisions in the project's rules/contracts,
+  not shared platform skills.
 - **Verify delivery or reconcile records:** use
   `loxtep-integration-verification`.
 - **Replay, repull or repair history:** use `loxtep-replay-and-recovery`.
@@ -139,11 +143,13 @@ rules, and is published as trusted.
    evaluation node for the product to its producing workflow using
    `data-workflows`. Deploy it, send a batch, and confirm `get_quality_score`
    contains a measured score. Catalog and Data Council rules do not run by
-   themselves.
-6. Establish the required quality, lineage, and delivery interface before
-   promotion (use `data-workflows` Flow D for delivery). Then run the **semantic
-   medallion** readiness checklist — `get_promotion_readiness` (Raw/In
-   Progress/Ready = bronze/silver/gold; orthogonal to `status`)
+   themselves. That measured score is a quality result. The Ready checklist can
+   pass before the first score exists.
+6. Run the **semantic medallion** readiness checklist —
+   `get_promotion_readiness` (Raw/In Progress/Ready = bronze/silver/gold;
+   orthogonal to `status`). Remediate gates whose `required` is true. An
+   outbound delivery workflow is optional (`data-workflows` Flow D when delivery
+   is the goal). Lineage is a catalog edge.
 7. If policy requires a workflow approval, route its exact current request to
    the domain owner using `list_pending` / `resolve`; do not invent another
    gate.
@@ -160,6 +166,12 @@ cross-domain use is the goal). Do not confuse with lifecycle `status=active`.
   verify effects rather than assuming a workflow decision performed the change.
 - After each approval, call `record_decision_trace`
 - Run `query_context` before each approval gate for current state
+- Ready is `get_promotion_readiness` plus `promote_data_product`. Clear gates
+  whose `required` is true. Unmeasured blocking quality rules do not block
+  Ready. A measured score below the rule's threshold blocks. Lineage is a
+  catalog edge: a deployment may record it, and a direct lineage write may
+  record it. Deployment policy is a separate decision and stays independent of
+  Ready.
 
 ## Use
 

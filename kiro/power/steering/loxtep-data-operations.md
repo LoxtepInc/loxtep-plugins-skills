@@ -44,10 +44,26 @@ failure. A partial query is not complete endpoint evidence.
 
 - **Mapping or wiring error:** hand off to `data-workflows`, preserving native
   IDs, bindings, retained queues and checkpoints. Use native object schemas.
-- **Backlog / throughput:** propose supported per-node memory, batch size or
-  cadence changes in the declarative definition. Change the measured bottleneck;
-  do not replace LeoCron or add unproven dynamic fanout. Unsupported tuning is a
-  platform change request, not a reason to invent fields or a customer engine.
+- **Backlog / throughput:** identify the measured bottleneck before proposing
+  supported memory, batch, query or execution changes in the declarative
+  definition. Native fanout means multiple invocations with one converged
+  checkpoint; fixed partitioning means stable key owners with independent
+  checkpoints. Follow `data-workflows` for selection and schema support. Native
+  fanout configuration is distinct from inventing a scheduler or worker
+  protocol. Do not replace LeoCron or build a customer execution engine. Inspect
+  shared-checkpoint progress and worker durations for fanout, and each worker's
+  checkpoint/lag and ownership for partitioning. A hot key is not split by
+  adding workers. Account for multiplied query concurrency and source load; a
+  higher count does not fix source throttling or a failed destination. Check
+  ordering/replay requirements before recommending either pattern. Established
+  partition-layout changes use `loxtep_build` → `transition_partitions` on an
+  explicitly selected instance. Preview and save desired execution before apply.
+  The operation pauses, waits for idle, preserves old checkpoints, seeds new
+  workers from the oldest committed position, switches ownership and unpauses.
+  Obtain authorization for resulting reprocessing. Retry incomplete phases with
+  the same token/count; never manually unpause or edit the pending group. Report
+  `native_cutover_unavailable` when the instance lacks the native API. Do not
+  change group identity or reset cursors to evade a transition guard.
 - **Replay / historical repair:** hand off to `loxtep-replay-and-recovery` with
   the exact affected scope and evidence.
 - **Source or access failure:** report its supported recovery path or exact

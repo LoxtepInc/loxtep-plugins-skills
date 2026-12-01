@@ -55,8 +55,10 @@ metadata:
      quality evaluator yet**, then deploy it and confirm a measured score after
      the next batch. An existing evaluator with no metrics is deployed and
      waiting for traffic.
-4. Offer **advisory** gates as suggestions — they never block promotion, but
-   they improve AI-readiness
+4. Offer **advisory** gates as suggestions. They improve AI-readiness. Grain,
+   cardinality, and temporal mode are suggestions at In Progress and block Ready
+   when the org policy blocks them. `metric-grain-alignment` stays advisory. A
+   grain mismatch is unsatisfied and does not block Ready.
 5. Route to domain owner for approval when HITL applies — MCP `loxtep_review`
    (`list_pending`, `resolve`) or SDK `client.review.approvals.*` / CLI
    `loxtep approvals`
@@ -73,6 +75,61 @@ metadata:
   rules, or `promote_data_product` until `get_data_product` shows a non-empty
   `schema.fields`. The next step is `create_schema` / `apply_schema`, then
   re-read the product.
+- When the org policy blocks them, Ready requires Shape waist fields: `grain`
+  (seeded blocking from flexible), plus `temporal_mode` and
+  `reference_cardinality` on every `references_shape` field (seeded blocking
+  from standard). They are suggestions at In Progress. Clear them via
+  `define-data-product-shape` / apply shape before `promote_data_product` with
+  `target_tier: gold`.
+- Ready also requires `concept-key-binding` at standard and strict: a primary
+  key plus a glossary term, shape concept alignment, or enterprise overrides on
+  divergent fields. Vacuous override coverage is not meaning.
+- `metric-grain-alignment` is always advisory, so it never blocks Ready even
+  when unsatisfied. It does not require metrics. The gate is satisfied only when
+  no metrics are attached. An attached id with no active metric in this
+  organization (deleted, inactive, or unknown) fails the readiness load with
+  `Attached metric definition(s) not found or not active: <comma-separated ids>`
+  and does not return a gate result. A data product list that includes readiness
+  fails the whole request when one product has such an id. Remove the stale ids
+  with `PUT /dataproducts/dataproducts/{data_product_id}/attached-metrics` and
+  body field `metric_definition_ids` set to the ids to keep. Leave stale ids out
+  of that list; an empty list clears them. A stale id in the body is refused
+  with 400 `One or more metrics are not servable for this data product`
+  (`metric not found or not active`) and the attached list is not changed. Any
+  other id that is not servable for this product is refused the same way. Known
+  issue: #5332. This refusal may change. Readiness compares each attached active
+  metric's grain to the product Shape grain (same text, ignoring letter case and
+  surrounding spaces). It is unsatisfied when active metrics are attached and
+  the product grain is missing, or when an attached active metric has no grain
+  or a different grain (including after the Shape grain changes). The readiness
+  response then has `required: false`, `satisfied: false`, and remediation text.
+  Report it as an advisory warning.
+
+  Remediation when the product grain is missing: "Product grain is undeclared
+  while metrics are attached. Declare Shape grain so metric grains can be
+  verified." Remediation on a mismatch:
+  `Attached metric grain must match product grain "<product grain>". Mismatched: <metric names>.`
+
+  Attaching a metric is separate. When the product Shape grain is declared, a
+  metric with no grain or a differing grain is not servable and the attach is
+  refused. A missing product grain is flagged `product_grain_missing` and does
+  not by itself refuse the attach. Save the attached set with
+  `PUT /dataproducts/dataproducts/{data_product_id}/attached-metrics` and body
+  `metric_definition_ids` (`data_products:update`). List metrics the product can
+  save with `GET /dataproducts/dataproducts/{data_product_id}/servable-metrics`.
+  Those routes are the attach path. Quote the remediation sentences above as the
+  warning. Leave this prerequisite's `guidance.api_ref` unused.
+
+- Corrupt stored `semantic_metrics` makes `get_promotion_readiness` and
+  `promote_data_product` error instead of counting as no attached metrics. The
+  `metric-grain-alignment` gate is not silently satisfied. A REST 500 on those
+  tools is `error_class` `execution` (tools/call HTTP 500), including when the
+  message contains `must be` or `Expected `. A REST 503
+  `Graph service temporarily unavailable` is `error_class` `unavailable`
+  (tools/call HTTP 503). `promote_data_product` REST 422 (prerequisites not met)
+  stays a tool success with diagnostics and no `error_class`. Missing or null
+  `semantic_metrics`, or missing ids, still means no attached metrics.
+
 - `get_definition_status` `identifier_present` means the applied shape marked
   `is_primary_key`. Iceberg reads `schema.key` on the catalog snapshot
   (`data_products.schema`). When `catalog_refresh` is set, re-apply that shape.
@@ -87,6 +144,15 @@ metadata:
 - Ready gate `delivery-endpoint` (Consumption methods) is satisfied by the
   baseline data product trigger (`event_stream`). An outbound delivery workflow
   is optional and is **not** required to reach Ready.
+- The Ready decision and a workflow deployment are separate. Promote when
+  `get_promotion_readiness` shows the required gates satisfied. Step 3 still
+  deploys a quality evaluator when readiness reports
+  `no_quality_evaluator_deployed`. That deploy starts measurement. It is not a
+  Ready gate.
+- `awaiting_live_measurement: true` leaves the quality gate satisfied. Confirm
+  the evaluator node exists before calling quality done. A missing node is no
+  live quality evaluator yet. An existing evaluator with no metrics is waiting
+  for traffic. A measured score below that rule's threshold blocks Ready.
 - Which gates block is **per organization** (governance tier + per-policy
   `blocks_promotion`). Never assume the full checklist is mandatory; read
   `required` on each prerequisite

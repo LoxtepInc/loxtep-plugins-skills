@@ -21,7 +21,19 @@ organization level.
 
 1. `create_schema` with `name`, `version`, `format`, `fields[]`, `definition`
    (optional `domain_id`) → returns shape ids. This authors a **domain shape**,
-   not a data-product schema blob.
+   not a data-product schema blob. Put `grain` (what one row is) and
+   `temporal_mode` (`current_state`, `event`, `scd2`, or `as_of_snapshot`;
+   `scd2` also needs `valid_from_field` and `valid_to_field`) on `definition`.
+   On every `references_shape` field, set `reference_cardinality` to `one`,
+   `zero_or_one`, `one_or_more`, or `zero_or_more`. A version update accepts
+   `fields`, `definition`, or `status`. Sending `fields` or `definition` on a
+   version that is not a draft is refused with
+   `Only a draft version's fields and definition can change`; open a new draft.
+   A status-only change is allowed: `draft` to `active`, `active` to
+   `deprecated`, and `deprecated` to `archived`. An update that omits `fields`,
+   `definition`, and `status` is rejected with
+   `fields, definition, or status is required`. **Meaning → Shapes** Binding and
+   **Edit shape** write the same fields.
 2. `apply_schema` to pin the shape on a data product. Apply writes
    `data_product_schema_applications` and refreshes the catalog snapshot
    `data_products.schema`, including `schema.key` from `fields[].is_primary_key`

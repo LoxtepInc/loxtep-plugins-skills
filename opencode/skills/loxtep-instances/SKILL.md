@@ -9,15 +9,15 @@ description:
   account with that RoleArn as cross_account_role_arn. That call records the
   same ARN as meter_role_arn, bus_lifecycle_role_arn, and
   workflow_deploy_role_arn on the cross_account_roles entry whose arn equals
-  that RoleArn, and sets control_plane_attached, when that entry's meter and bus
-  ARNs are empty or already that RoleArn. Other entries in the same AWS account
-  keep their tier fields. A stored meter or bus ARN on that entry that differs
-  returns 409 tier_role_conflict and writes nothing. Registration leaves a
-  detached instance unchanged, and leaves an instance unchanged when its stored
-  cross_account_role_arn differs. A later infrastructure PUT does not restore
-  bus or workflow ARNs that detach cleared. Then create_instance with the same
-  ARN on cross_account_role_arn. Update the existing cross-account role stack
-  before the next bus install. get_infrastructure lists every registered
+  that RoleArn, and sets control_plane_attached, when that entry''s meter and
+  bus ARNs are empty or already that RoleArn. Other entries in the same AWS
+  account keep their tier fields. A stored meter or bus ARN on that entry that
+  differs returns 409 tier_role_conflict and writes nothing. Registration leaves
+  a detached instance unchanged, and leaves an instance unchanged when its
+  stored cross_account_role_arn differs. A later infrastructure PUT does not
+  restore bus or workflow ARNs that detach cleared. Then create_instance with
+  the same ARN on cross_account_role_arn. Update the existing cross-account role
+  stack before the next bus install. get_infrastructure lists every registered
   account. Do not skip a second account because one role is already listed. BYOL
   custom Lambda registration: register_custom_bot / list_custom_bots /
   deregister_custom_bot / reconcile_custom_bots (dedicated instances only). Also
@@ -384,15 +384,34 @@ A dedicated instance with no `code_bucket` fails these calls with HTTP 500
 (`dedicated_bucket_missing`). `POST /workflows/projects` stores
 `projects.instance_id` when the body names a live instance. Omitting it when the
 organization has more than one live dedicated instance returns HTTP 409
-(`ambiguous_instance`) and does not insert the project. Studio workspace calls
-(entities GET, workspace PUT, single-entity GET/PUT/DELETE, workflow graph
-GET/PUT) and reindex POST accept optional `instance_id` (query; reindex also
-JSON body). Studio sends the selected instance. An explicit id must match the
-project's unique deployment pin or stored `projects.instance_id` when either is
-set (HTTP 409 `instance_id_mismatch` on conflict). Workspace handlers do not
-silently open another instance bucket or the platform bucket. Reindex POST runs
-the full workspace instance selection (pin or binding, then live dedicated
-instances) before enqueue and does not open S3. A conflict is HTTP 409
+(`ambiguous_instance`) and does not insert the project.
+
+Studio chrome has two pins (#5174). The **editing pin** opens this workspace
+(reads, saves, graph, reindex, Pull, and Restore). Products uses that pin.
+Deploy and Observe use the **deploy pin** only. Connect and Observe use the
+deploy pin. Switching one pin does not change the other. When both are set and
+they differ, `studio-pin-banner` reads
+`You are editing on <editing name>. Deploys and Observe use <deploy name>.` A
+missing deploy pin refuses deploy and Observe. The banner is
+`Select a deploy instance to deploy and observe this project.` A missing editing
+pin refuses workspace opens and is not replaced by the deploy instance. The
+banner is `Select an instance to open this project.` The first visit with no
+stored deploy pin seeds the deploy pin equal to the editing pin. After that,
+each pin stays where it was set. A stored deploy id that is no longer in the
+organization is missing and is not replaced by the editing pin. The editing pin
+and the deploy pin are independent targets. The server-side deployment-row pin
+resolves the workspace bucket. The Studio deploy pin is the deploy and Observe
+target. Banner text is in **`loxtep-deployments`**, Studio pins.
+
+Studio workspace calls (entities GET, workspace PUT, single-entity
+GET/PUT/DELETE, workflow graph GET/PUT) and reindex POST accept optional
+`instance_id` (query; reindex also JSON body). Studio sends the editing pin.
+That pin is not the deploy pin. An explicit id must match the project's unique
+deployment-row pin or stored `projects.instance_id` when either is set (HTTP 409
+`instance_id_mismatch` on conflict). Workspace handlers do not silently open
+another instance bucket or the platform bucket. Reindex POST runs the full
+workspace instance selection (pin or binding, then live dedicated instances)
+before enqueue and does not open S3. A conflict is HTTP 409
 `instance_id_mismatch` and nothing is enqueued. An explicit id that is not a
 live instance of the organization is HTTP 404 `target_instance_missing` and
 nothing is enqueued. An omitted id on an unbound project with two or more live
@@ -414,13 +433,13 @@ explicit instance that is not a live instance of the organization is HTTP 404
 Dedicated instance code bucket, for the messages and the `code_bucket` fix
 (upgrade or `force_runtimes_redeploy`).
 
-A workspace open uses only the selected instance's `code_bucket`. It does not
-copy the project prefix from the platform bucket. When `.loxtep/project.json` is
-missing on that bucket, readers fail closed with HTTP 409
-`project_metadata_unavailable`, including when the platform bucket still has the
-file. Materialize with pull from git / Studio on that instance. Pull and restore
-must send that instance's `instance_id`. Studio Pull requires a selected
-instance and never omits `instance_id`. Pull `PostInputSchema` requires
+In Studio, a workspace open uses only the editing pin's `code_bucket`. It does
+not copy the project prefix from the platform bucket. When
+`.loxtep/project.json` is missing on that bucket, readers fail closed with HTTP
+409 `project_metadata_unavailable`, including when the platform bucket still has
+the file. Materialize with pull from git / Studio on that instance. Pull and
+restore must send that instance's `instance_id`. Studio Pull requires the
+editing pin and never omits `instance_id`. Pull `PostInputSchema` requires
 `instance_id` (UUID). A missing, blank, or non-UUID `instance_id` is HTTP 400
 from validation. CLI/SDK Pull require `instance_id` (fail closed;
 loxtep-sdk#125). MCP `restore_version` requires `version_id` and `instance_id`

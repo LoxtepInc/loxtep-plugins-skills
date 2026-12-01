@@ -46,12 +46,17 @@ without relying on any private repo or source tree.
    `instance_id`. A rejected namespace (`lxapp*` on a tenant, foreign `w-` /
    `org-` prefix) **fails** `instance_observe_api`; it cannot be fixed with
    `update_instance`.
-5. For **project-scoped** facades (`loxtep_build`, …), include **`project_id`**
-   on every call that needs it. Prefer also passing **`instance_id`** when the
-   org has multiple instances (deploy, reindex, Observe). Read
-   `loxtep://workspace_context?project_id=…&instance_id=…` first for a
-   design-time inventory projection — hosted MCP does **not** auto-inject those
-   ids into tools/call.
+5. For **project-scoped** facades (`loxtep_build`, …), pass **`project_id`** on
+   calls that need it. Pin the session once with **`loxtep_session`** →
+   **`bind_workspace`** (`project_id` and `instance_id`, both required) or with
+   headers `X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id` on a call that also
+   sends `Mcp-Session-Id`. Later calls omit those arguments and inherit the pin.
+   An explicit argument overrides the pin for that call. A partial pin, a header
+   that disagrees with the stored session, another organization's project or
+   instance, or an instance other than the project's instance fails the call.
+   Read `loxtep://workspace_context?project_id=…&instance_id=…` for a
+   design-time inventory. Reading that resource does not set the pin. Hosted MCP
+   does not read `.loxtep/project.json` to choose a project or instance.
 6. Open your MCP client’s **ListTools** (or schema) for **`loxtep_*`** tools —
    parameter names and descriptions live there; there is no separate “capability
    discovery” MCP operation beyond `platform_health_check` for env sanity.
@@ -103,17 +108,28 @@ tools there; do not bypass the org's publication policy.
 
 ## Plugins & skills updates (nudge)
 
-**Hosted MCP tools are always current** after platform deploy. **Plugins and
-skills are a local snapshot** — they do not auto-update for every install path.
+**Hosted MCP tools are current after a platform deploy.** That same deploy
+publishes the 29 product skills on `POST /ai/mcp/stream` (Skills over MCP,
+SEP-2640): `skills/list`, `skills/get`, and `resources/read` of `skill://` URIs.
+A client that loaded a skill from the server is on the deployed text.
+
+**Local plugin copies and `npx skills` installs still lag.** They are a snapshot
+of `loxtep-plugins-skills` and stay where they were until someone refreshes that
+install.
 
 **When to nudge** (one short message; do not block the session):
 
-- `ListTools` / docs mention an op the client never heard of (e.g.
-  `preview_query_trigger`) or the agent still proposes retired paths (e.g.
+- The client is using a plugin or a local skill copy, and `ListTools` or the
+  server skill mentions an operation that copy never heard of (e.g.
+  `preview_query_trigger`), or that copy still proposes a retired path (e.g.
   `sql_materialize` transform).
-- User asks “what’s new”, reports stale skills, or skills contradict MCP.
+- User asks “what’s new”, reports stale skills, or a local skill contradicts the
+  server.
 
-**What to tell them:**
+If the client already loaded the skill from the hosted server, that copy is the
+current one. Do not send them to reinstall a plugin to refresh it.
+
+**What to tell someone who uses a local copy:**
 
 1. Latest skills release:
    https://github.com/LoxtepInc/loxtep-plugins-skills/releases/latest
@@ -130,8 +146,9 @@ skills are a local snapshot** — they do not auto-update for every install path
      release artifact.
 3. After refresh, reconnect MCP if tool schemas look cached, then retry.
 
-Do **not** invent a local `npx` MCP or rewrite `~/.loxtep` configs as the fix —
-skills lag is almost always “refresh the plugin,” not auth.
+Do **not** invent a local `npx` MCP or rewrite `~/.loxtep` configs as the fix. A
+stale local skill is a plugin or skills-CLI refresh. A skill read from the
+hosted server updates on the next platform deploy.
 
 ## Pitfalls
 

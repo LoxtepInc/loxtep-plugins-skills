@@ -9,7 +9,8 @@ description:
 
 # Data mesh studio (Customer MCP)
 
-> **Customer install surface:** shipped via
+> **Customer install surface:** clients that support Skills over MCP (SEP-2640)
+> load this skill from `POST /ai/mcp/stream`. Other clients install it from
 > [loxtep-plugins-skills](https://github.com/LoxtepInc/loxtep-plugins-skills)
 > (`<client>/skills/data-workflows/`). Cross-tool authoring contract:
 > [agent-workflow-authoring.md](https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/docs/agent-workflow-authoring.md).
@@ -115,6 +116,37 @@ only. See ADR 0013 §5 / #4876.
 upserts `data_product_runtime_bindings` from those declarations and **fails
 closed** if the target env is undeclared — do not treat DB-only bindings as the
 package. See ADR 0013 §5 / #4877.
+
+**Catalog sibling environments** declare which envs a logical product exists in
+as `sibling_environments[]` on `data-products/{id}.json` (`environment_key`
+only) and/or `.loxtep/data-product-siblings.json`. Same `logical_key` +
+different `environment_key` are sibling catalog products (new UUIDs). Deploy
+applies a matching env and **fails closed** if the target env is undeclared — do
+not treat a catalog row created only at promote time as the package, and do not
+copy stage runtime bindings onto prod. A product with no `sibling_environments`
+keeps the legacy catalog path. Same-env geo stays on `runtime_slots[]`, not
+`instance_id` here. See ADR 0013 §5 / #4878.
+
+**Delivery-grant destination overlays** declare per-env destinations as
+`destination_overlays[]` on `grants/{grant_id}.json` (prefer `environment_key`;
+optional `instance_id` for geo) and/or
+`.loxtep/delivery-grant-instance-overlays.json`. Each `destination_config` is
+non-empty. `grant_id` is the subscriber id. Deploy upserts
+`delivery_grant_instance_overlays` from those declarations and **fails closed**
+if the target env is undeclared — do not treat DB-only overlays as the package,
+and do not copy a stage destination onto prod. A grant with no declaration keeps
+the existing resolve path. See ADR 0013 §5 / #4880.
+
+**Webhook ingress bindings** declare per-env ingress as
+`webhook_ingress_bindings[]` on a webhook-catch `connections/{id}.json` (prefer
+`environment_key`; optional `instance_id` for geo) and/or
+`.loxtep/webhook-ingress-bindings.json`. Optional `bot_id`, `output_queue`, and
+`container_id` pin known handles; omit them when deploy fills them from
+topology. A present empty pin is refused. Deploy upserts
+`webhook_ingress_bindings` from those declarations and **fails closed** if the
+target env is undeclared — do not treat DB-only rows as the package, and do not
+copy a stage bot onto prod. A connection with no declaration keeps the topology
+persist path. See ADR 0013 §5 / #4879.
 
 **Connection nodes** reference org **connectors** via `connector_id` (legacy) or
 `bindings[]` inside the bundle (`connections/{connection_id}.json`) — Trigger at
@@ -447,10 +479,14 @@ loxtep deploy
 6. **Delivery grants (required for outbound writers):** declare
    `grants/{grant_id}.json` (or `project_files` / `save_delivery_grant`) with
    `data_product_id`, consumer (`party_subject_type` + party id — e.g. domain),
-   `access_method` (e.g. `export`), and destination `connection_id`. Save
-   materializes into `data_product_subscribers`. Prefer MCP
-   `list_delivery_grants` / `get_delivery_grant` / `save_delivery_grant` /
-   `update_delivery_grant` over direct REST grant calls.
+   `access_method` (e.g. `export`), and destination `connection_id`. Per-env
+   destinations are `destination_overlays[]` on that grant (prefer
+   `environment_key`) and/or `.loxtep/delivery-grant-instance-overlays.json`.
+   Save materializes the subscriber into `data_product_subscribers`. Deploy
+   upserts the overlay that matches the target env and fails closed when a
+   declared grant omits that env. Prefer MCP `list_delivery_grants` /
+   `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant` over
+   direct REST grant calls.
 7. `deploy_workflow` (Flow H) — embeds the active grant into outbound Target
    writers (D6). Grant changes need a redeploy to refresh the writer snapshot.
 
@@ -857,6 +893,16 @@ only. **Queues and bots do not exist until the project is deployed to an
 instance.** If the user wants to write events via the SDK, they must deploy
 first.
 
+Studio keeps two instance pins (#5174). The editing pin opens the project
+workspace. Deploy and Observe use the deploy pin only. Switching one pin does
+not change the other. When they differ, `studio-pin-banner` reads
+`You are editing on <editing name>. Deploys and Observe use <deploy name>.` A
+missing deploy pin refuses deploy and Observe. The banner is
+`Select a deploy instance to deploy and observe this project.` Pass that deploy
+pin as `instance_id`. Do not send the editing pin in its place. The editing pin
+and the deploy pin are independent targets. See **`loxtep-deployments`**, Studio
+pins.
+
 **Deploy via MCP (`loxtep_build` facade):**
 
 | Step | Action                           | Tool               | `operation`           | Key args                                                     |
@@ -880,11 +926,11 @@ first.
 
 **Design-time vs runtime vs global (ADR 0013):**
 
-| Layer            | What lives there                                                               |
-| ---------------- | ------------------------------------------------------------------------------ |
-| **Global (org)** | Meaning, RBAC, billing, connector catalog                                      |
-| **Design-time**  | Project / workflow graph and stable Connection / DP keys                       |
-| **Runtime**      | Per-instance bindings (connector, queues/storage). Results are instance-scoped |
+| Layer            | What lives there                                                                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Global (org)** | Meaning, RBAC, billing, connector catalog                                                                                                             |
+| **Design-time**  | Project / workflow graph, stable Connection / DP keys, declared catalog sibling environments (`sibling_environments[]`), and webhook ingress bindings |
+| **Runtime**      | Per-instance bindings (connector, queues/storage, webhook ingress). Results are instance-scoped                                                       |
 
 **Environment ≠ instance:** `environment_key` is an open string (franchise,
 location, `stage`, `prod`, `dev`, or any other lowercase slug), not a closed
@@ -892,8 +938,9 @@ set. Same `logical_key` + different `environment_key` are sibling products. Geo
 / HA is the same key on multiple instances (one logical product, N runtime
 binding rows). Unset or blank on the instance is **env missing** (empty Products
 peer list; do not invent `prod`). Aliases only: `staging`→`stage`,
-`production`→`prod`. Deploy fails closed when connection bindings or product
-`environment_key` disagree with the target instance’s `environment_key`.
+`production`→`prod`. Deploy fails closed when connection bindings, product
+`environment_key`, a declared catalog sibling environment, or a declared webhook
+ingress binding disagree with the target instance’s `environment_key`.
 
 ### Set / clear environment_key
 
@@ -992,7 +1039,18 @@ and queue to target:
      `workflow_id` + `instance_id`
    - **Production release:** `loxtep_build` → `deploy_project` with
      `project_id` + `instance_id`
-4. Poll `get_deployment` until status = `deployed`
+4. Poll `get_deployment` until status is `deployed` or `failed`. Follow
+   **`loxtep-deployments`**, Deployment status polling rules, including
+   `never_started_pending` and `superseded_in_batch`. MCP `get_deployment` and
+   `list_deployments` apply the 15-minute never-started check on that read and
+   return the failed row. `list_deployments` checks every `pending` or
+   `in_progress` row in the caller's organization plus any `project_id`,
+   `workflow_id`, `instance_id`, and `orphaned` filters, persists the flips,
+   then applies `status`, the total, and pagination. A `status=pending` or
+   `status=in_progress` list omits rows this read stored as `failed`. A
+   `status=failed` list includes them. `get_runtime_mapping` applies the check
+   to the latest deployment row only, then reports the deploy as failed. There
+   is no background sweeper.
 5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
    returns the deployed bot ID and queue names
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
@@ -1087,6 +1145,111 @@ Notes:
 | 9b   | Deploy single workflow                      | `loxtep_build`     | `deploy_workflow`                                                                                                                                                                                                                 | **project**                                     | `project_id`, `workflow_id`, `instance_id`, optional `force_redeploy`, `skip_validation`                                                 |
 | 10   | List/get deployments                        | `loxtep_observe`   | `list_deployments`, `get_deployment`                                                                                                                                                                                              | **organization**                                | `deployment_id`, optional filters                                                                                                        |
 | 11   | Runtime mapping                             | `loxtep_build`     | `get_runtime_mapping`                                                                                                                                                                                                             | **project**                                     | `workflow_id`, `project_id`                                                                                                              |
+| 12   | Save a node source checkpoint               | `loxtep_observe`   | `set_node_checkpoint`                                                                                                                                                                                                             | **organization**                                | `instance_id`, `bot_id`, `confirm: true`, MongoDB `expected_revision` + `position`, or one queue `position` + `expected_checkpoint`      |
+
+## `set_node_checkpoint`
+
+Change a node's source position only after the user authorizes that change. Call
+`loxtep_observe` operation `set_node_checkpoint` and attribute it to
+`data-workflows` (`instances:update`). Pause the node and wait until its
+invocation has finished. Read the current position first with
+`get_node_checkpoint` (**`loxtep-queue-tracing`**). The server checks that the
+node is paused and idle inside the write. The node stays paused. The save does
+not resume it.
+
+MongoDB CDC capture requires `expected_revision` from that read, `confirm: true`
+(boolean), and `position`. Database scope takes the resume-token object.
+Collection scope takes a map with one token for every existing collection. One
+configured collection that still stores a single `resume_token` takes that token
+object. The node must already have a checkpoint on the node entry or in the
+legacy CDC item. An absent checkpoint is refused. The write keeps the
+configuration fingerprint and the existing scope. It does not query MongoDB and
+it does not clear the checkpoint. Tokens are opaque. Never fabricate a token
+from a time or a queue EID. MongoDB checks the token on the next capture
+invocation.
+
+A queue reader takes one queue at a time: `position` is
+`{ "<queue key>": "<new EID>" }`, and `expected_checkpoint` is the same key
+mapped to the current EID or `null` from `get_node_checkpoint`, plus
+`confirm: true`. The save compares that exact position. It does not create a
+MongoDB revision and it does not write a LeoSettings source item.
+
+See [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
+
+Example call shapes (unverified):
+
+```json
+{
+  "operation": "set_node_checkpoint",
+  "instance_id": "<deployed-instance-uuid>",
+  "bot_id": "<registered-node-id>",
+  "expected_revision": 1,
+  "position": { "_data": "<opaque-resume-token>" },
+  "confirm": true,
+  "_metadata": { "skill_name": "data-workflows" }
+}
+```
+
+```json
+{
+  "operation": "set_node_checkpoint",
+  "instance_id": "<deployed-instance-uuid>",
+  "bot_id": "<registered-node-id>",
+  "position": { "queue:<id>": "z/2026/01/01/00/01/1767225660000" },
+  "expected_checkpoint": { "queue:<id>": "z/2026/01/01/00/00/1767225600000" },
+  "confirm": true,
+  "_metadata": { "skill_name": "data-workflows" }
+}
+```
+
+## Choose native execution parallelism
+
+Before selecting a count, state the key, ordering/replay requirements, freshness
+objective and measured bottleneck. Keep one worker when it meets the objective.
+
+- **Fanout:** one stream and one checkpoint; multiple Lambda invocations process
+  work and converge to that checkpoint. Choose it for independent, repeatable
+  work that benefits from parallel processing with one logical consumer.
+  `instances` includes the processing parent. A slower invocation can constrain
+  the common checkpoint; output can be visible before convergence and repeated
+  on retry. Key routing within a run is not durable ownership or a general
+  per-key ordering guarantee.
+- **Partitioning:** a fixed number of workers split key ownership; each worker
+  maintains its own checkpoint. Choose it for stable key ownership and
+  independent progress in MongoDB latest-state lookup processing. Preserve the
+  existing handler sequencing and downstream per-key ordering/idempotency
+  contract. Hot keys are not split and no global order is promised.
+
+Read
+[native node execution](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md)
+and the target's canonical schemas before authoring. These controls are
+introduced by Loxtep #5250 and SDK/CLI #134; verify deployed/schema support
+before use. The top-level node `execution` field supports `single`, fanout with
+`instances` (1–20) and `key`, or lookup partitioning with `partition_count`
+(1–256) and `key: mongodb_document_id`. MongoDB lookup fanout uses that same
+document key; eligible stateless transforms use `event_id` or supported payload
+fields. Capture connections, Targets and specialized/stateful transforms are not
+implicitly eligible. Omission preserves current single-worker behavior.
+
+Save through the existing bundle/entity path. Do not ask customers for worker
+indexes, generated bot IDs or checkpoint locations. An established partition
+layout cannot be resized by ordinary deployment, by changing group identity, or
+by resetting checkpoints. Use the explicit `transition_partitions` operation for
+count changes from 1 through 256 (increase or decrease). Preview the exact
+instance, save desired execution, then apply with the plan_token. It manages
+pause/idle, preserves old cursors, creates replacements at the oldest committed
+checkpoint and unpauses after ownership is committed. Reprocessing is possible
+and requires owner authorization. Resume incomplete phases with the same token;
+never manually unpause a pending group. An older native stack needs the cutover
+API installed first; do not bypass `native_cutover_unavailable`. Use
+`loxtep-deployments` to verify the complete native worker set and
+configured/effective checkpoint model after an authorized deployment.
+
+Memory, read batch size, lookup query size/concurrency and S3 chunk size remain
+separate controls. Multiply per-invocation resources by active workers when
+estimating load; do not increase parallelism to conceal source throttling or
+destination failures. Neither pattern changes checkpoint cadence or makes a
+latest-state source reconstruct historical document versions.
 
 ## Tune event transport, batch size, and memory
 
@@ -1281,10 +1444,12 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `reindex_workspace` accepts optional `instance_id` and passes it to the same
   resolve as Studio / POST reindex (fail-closed `ambiguous_instance` when
   omitted on an ambiguous org). `get_workflow_graph` and `patch_workflow_graph`
-  do not take `instance_id`. Studio sends the selected instance on workspace
-  HTTP calls. On an unbound project in an org with two or more live dedicated
-  instances, omitted MCP `reindex_workspace` fails the tool call before enqueue.
-  `requestWorkspaceReindex` throws before emit. The tool error text is
+  do not take `instance_id`. Studio sends the editing pin on workspace HTTP
+  calls. That pin is not the deploy/Observe pin, and switching one does not
+  retarget the other. On an unbound project in an org with two or more live
+  dedicated instances, omitted MCP `reindex_workspace` fails the tool call
+  before enqueue. `requestWorkspaceReindex` throws before emit. The tool error
+  text is
   `Organization has N dedicated instances and the project workspace bucket is ambiguous. Refusing to fall back to the platform bucket.`
   The tools/call response is HTTP 400 `tool_failed` with
   `error.details.error_class` `validation`. `error.details.code` stays

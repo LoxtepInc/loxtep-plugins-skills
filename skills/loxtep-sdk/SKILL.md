@@ -225,7 +225,15 @@ can write or read events through those containers.
 
 1. `deploy_project` — triggers async deployment (requires `project_id` +
    `instance_id`)
-2. `list_deployments` or `get_deployment` — poll until status is `deployed`
+2. `list_deployments` or `get_deployment` — poll until status is `deployed` or
+   `failed`. Those MCP reads apply the 15-minute never-started check. A stale
+   `pending` or `in_progress` row is stored and returned as `failed` with
+   `failure_reason` `never_started_pending`. `list_deployments` checks every
+   `pending` or `in_progress` row in scope (the caller's organization, plus any
+   `project_id`, `workflow_id`, `instance_id`, and `orphaned`), persists the
+   flips, then applies `status` and pagination. A `status=pending` list does not
+   include rows this read stored as `failed`. There is no background sweeper.
+   See **`loxtep-deployments`**, Deployment status polling rules.
 3. After deployment, `client.get_writer('name')` resolves automatically
 
 See the **`data-workflows`** Agent-Scope Skill (Flow F — Deploy before SDK
