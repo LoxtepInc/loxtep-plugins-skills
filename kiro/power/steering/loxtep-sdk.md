@@ -225,8 +225,10 @@ can write or read events through those containers.
    `pending` or `in_progress` row in scope (the caller's organization, plus any
    `project_id`, `workflow_id`, `instance_id`, and `orphaned`), persists the
    flips, then applies `status` and pagination. A `status=pending` list does not
-   include rows this read stored as `failed`. There is no background sweeper.
-   See **`loxtep-deployments`**, Deployment status polling rules.
+   include rows this read stored as `failed`. A LeoCron bot
+   (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
+   rows without a poll. Poll paths still apply the same check on read. See
+   **`loxtep-deployments`**, Deployment status polling rules.
 3. After deployment, `client.get_writer('name')` resolves automatically
 
 See the **`data-workflows`** Agent-Scope Skill (Flow F — Deploy before SDK

@@ -331,6 +331,16 @@ hostname fails closed (`TLS_POLICY_VIOLATION` / `TLS_FAILURE`) unless a
 documented insecure gate exists for that type. Ask the customer for the CA and
 hostname policy; do not disable verification.
 
+MongoDB connection TLS/CA stay on the **org connector**. Workflow deploy can
+inherit that trust onto the connection without copying CA PEMs into workspace
+files. Per-instance source policy (CDC filters, `exclude_collections`, and
+similar) belongs on connection `configuration.source_settings`, not on
+connector credentials. Do not put `tls.ca`, URIs, or `custom_settings` in a
+source-settings overlay. See
+[`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
+A platform server release that includes that resolver is required before
+deploying a consuming definition.
+
 Postgres (`postgres` / `postgresql` / `postgres-source`) also has
 `custom_settings.auth_mode`:
 
@@ -975,6 +985,8 @@ codes as read from the shipped handler, unverified against a live environment.
 - SDK client: **`loxtep-sdk`**
 - Full journey: **`loxtep-journey-orchestrator`**
 - Warehouse tables: **`bind-external-warehouse`**
+- Per-instance connection source policy:
+  [`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md)
 
 <!-- SCOPE_BLOCK -->
 

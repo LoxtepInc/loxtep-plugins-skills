@@ -152,15 +152,15 @@ operations do not take it. Project operations that require `instance_id`:
 `set_connection_instance_binding`. Project operations that take an optional
 `instance_id`: `archive_workflow`, `list_connection_instance_bindings`,
 `reindex_workspace`, `reset_backfill`, `save_delivery_grant`,
-`update_delivery_grant`. `create_project` takes an optional `instance_id`.
-`get_project_workspace_status` accepts an optional `instance_id` only inside
-`local_hint`. A session bind (`X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id`,
-or `loxtep_session` `bind_workspace`) is inherited when `project_id` or
-`instance_id` is omitted. An explicit argument overrides the bind for that call.
-A partial pin, a header that disagrees with the stored session, another
-organization, or an instance other than the project's instance fails the call.
-Reading this resource does not set the bind. Hosted MCP does not read
-`.loxtep/project.json` to choose a project or instance.
+`save_workflow_bundle`, `update_delivery_grant`. `create_project` takes an
+optional `instance_id`. `get_project_workspace_status` accepts an optional
+`instance_id` only inside `local_hint`. A session bind (`X-Loxtep-Project-Id`
+and `X-Loxtep-Instance-Id`, or `loxtep_session` `bind_workspace`) is inherited
+when `project_id` or `instance_id` is omitted. An explicit argument overrides
+the bind for that call. A partial pin, a header that disagrees with the stored
+session, another organization, or an instance other than the project's instance
+fails the call. Reading this resource does not set the bind. Hosted MCP does not
+read `.loxtep/project.json` to choose a project or instance.
 
 ## MCP mapping
 

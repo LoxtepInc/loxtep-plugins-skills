@@ -443,13 +443,24 @@ loxtep-sdk#125). MCP `restore_version` requires `version_id` and `instance_id`
 `instance_id`) and restores into that instance's workspace bucket. A missing,
 blank, or non-UUID `instance_id` fails validation. Export and unbound clone
 return that 409 when the opened dedicated bucket lacks the file. Calls that omit
-`instance_id` on export, unbound clone, GitHub push, workflow-bundle / CLI
-`loxtep push`, and SDK `projects.reindex` open the resolved instance bucket and
-do not copy from the platform bucket. Hosted MCP `reindex_workspace` accepts
-optional `instance_id` and, when omitted, uses that same resolve. Reindex POST
-runs that full selection before enqueue, then returns
-`{ project_id, enqueued, correlation_id }` with the resolved dedicated
-`instance_id` on the event. An explicit non-live id is HTTP 404
+`instance_id` on export, unbound clone, GitHub push, CLI `loxtep push`, and SDK
+`projects.reindex` open the resolved instance bucket and do not copy from the
+platform bucket. `POST /workflows/projects/{project_id}/workflow-bundle` accepts
+an optional `instance_id` query (since #5465) and saves into that instance's
+workspace with the same organization, live-instance, and dedicated-bucket
+checks; a refused selection writes nothing. Hosted MCP `save_workflow_bundle`
+accepts optional `instance_id` (UUID). Precedence: explicit argument, then
+session `instance_id`, then that same project resolve. Invalid, ambiguous, or
+conflicting targets fail the call and write nothing, including on `dry_run` (no
+fallback to the platform bucket). tools/call maps `target_instance_missing` to
+HTTP 404 `tool_failed` with `error.details.error_class` `not_found`, and
+`ambiguous_instance` / `instance_id_mismatch` to HTTP 400 `tool_failed` with
+`error.details.error_class` `validation` (from code, not a live API call).
+Wrapper `error.details.code` stays `tool_failed`; the domain code is not copied.
+Hosted MCP `reindex_workspace` accepts optional `instance_id` and, when omitted,
+uses that same resolve. Reindex POST runs that full selection before enqueue,
+then returns `{ project_id, enqueued, correlation_id }` with the resolved
+dedicated `instance_id` on the event. An explicit non-live id is HTTP 404
 `target_instance_missing` and nothing is enqueued. An omitted id on an unbound
 project with two or more live dedicated instances is HTTP 409
 `ambiguous_instance` and nothing is enqueued. Hosted MCP `reindex_workspace`

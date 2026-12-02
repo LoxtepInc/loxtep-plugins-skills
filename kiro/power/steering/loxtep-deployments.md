@@ -16,16 +16,20 @@ schema proves runtime support. Use `data-workflows` for choosing the pattern and
 authoring the setting.
 
 - **Fanout:** one stream and one checkpoint; multiple invocations converge to
-  it. `instances` includes the processing parent. Preserve the logical bot and
-  checkpoint when changing the supported fanout count.
+  it. Fixed `instances` includes the processing parent, or set `dynamic_fanout`
+  instead of a fixed count. Preserve the logical bot and checkpoint when
+  changing the supported fanout count or dynamic policy.
 - **Partitioning:** fixed workers split key ownership and each maintains its own
-  checkpoint. `key` is `event_id`, `mongodb_document_id`, or payload `fields`
-  with optional `on_missing` (`error` default, or `event_id`). Deployment
-  generates the worker set; customers do not supply worker indexes, generated
-  bot IDs or checkpoint locations. An established layout change requires a
-  supported transition, including returning multiple partitions to one worker.
-  Use `loxtep_build` → `transition_partitions` on the exact instance with
-  `node_id` (or legacy `connection_id` — exactly one), `instance_id`, and
+  checkpoint. Optional `instances` (1–20, default 1, including that partition's
+  parent) fans out inside each partition, or `dynamic_fanout` instead of a fixed
+  count; changing only `instances` or the dynamic policy is ordinary save/deploy
+  and reuses worker identities. `key` is `event_id`, `mongodb_document_id`, or
+  payload `fields` with optional `on_missing` (`error` default, or `event_id`).
+  Deployment generates the worker set; customers do not supply worker indexes,
+  generated bot IDs or checkpoint locations. An established layout change
+  requires a supported transition, including returning multiple partitions to
+  one worker. Use `loxtep_build` → `transition_partitions` on the exact instance
+  with `node_id` (or legacy `connection_id` — exactly one), `instance_id`, and
   `partition_count`. Preview first, save the desired execution count, then apply
   the returned plan_token. It pauses the old group, waits for idle, preserves
   its cursors, seeds replacement workers at the oldest committed checkpoint,
@@ -35,15 +39,47 @@ authoring the setting.
   `native_cutover_unavailable`; report that prerequisite rather than changing
   group IDs, deleting workers or resetting cursors.
 
+A matching registered bot with no `entity_config` fails deploy with:
+
+```text
+Cannot verify the registered execution layout: entity_config is missing
+```
+
+That bot lost its runtime settings (checkpoint recovery is one cause). Deploy
+records it as `Connection <connection_id> registration failed: ` or
+`Transformation <node_id> registration failed: ` followed by that sentence. For
+a single-worker request, deploy restores the saved settings onto that identity
+and keeps every existing checkpoint when the bot is the original unarchived
+reader, scope/env and input/output checkpoints match the request, and there is
+no partition, fanout, transition, or competing owner. Partitioned, fanout,
+transitioning, and ambiguous cases still fail with this message. Deploy does not
+infer a lost partition layout. Redeploy is the restore; there is no separate
+recovery command. See the
+[execution guide](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md#if-deployment-fails-with-entity_config-is-missing).
+
 After an authorized deployment, read `loxtep_observe` → `list_observe_bots` on
 the exact target instance. Compare `execution_settings` configured deployment
-snapshot with effective native mode, count, key, checkpoint model and workers.
-Runtime mappings store `execution_effective` on registered bots. Check the
-complete worker set: fanout has one logical checkpoint, partitioning has an
-independent checkpoint for each worker. Unknown, incomplete or mismatched values
-remain unresolved; a Studio draft or successful deployment status is not enough.
-Read available worker lag and registered memory separately. Do not sum
-duplicated partition scans as unique input throughput.
+snapshot with effective native mode, instance_count (total invocations;
+partitions × instances_per_partition when partitioning and dynamic is not
+enabled), instances_per_partition, key, checkpoint model and workers. When
+`dynamic_fanout` is enabled, workers carry `dynamic_fanout_decision` and
+`selected_instances`. Effective `instance_count` is the sum of last-selected
+counts only when the worker set is complete and every worker has a valid
+decision; otherwise it is null. `instances_per_partition` is that common
+last-selected count only when every worker selected the same count; otherwise
+null. Effective includes the `dynamic_fanout` policy and `max_instance_count`
+(partitions × max). Registration `execution_effective` (`executionSummary`)
+stores `instance_count` and `instances_per_partition` as null and adds
+`max_instance_count`. Readback is `unknown` when dynamic is enabled with an
+invalid policy or with mode `single`. Partition completeness compares the
+dynamic policy instead of `instances`. Readback compares instances_per_partition
+and the dynamic policy; a mismatch there is reported as mismatch. Runtime
+mappings store `execution_effective` on registered bots. Check the complete
+worker set: fanout has one logical checkpoint, partitioning has an independent
+checkpoint for each worker. Unknown, incomplete or mismatched values remain
+unresolved; a Studio draft or successful deployment status is not enough. Read
+available worker lag and registered memory separately. Do not sum duplicated
+partition scans as unique input throughput.
 
 Use an existing suitable Stage fixture to verify required ordering/retry/output
 behavior and source load. Registration readback proves configuration
@@ -52,44 +88,32 @@ explicit and preserve checkpoints. See the
 [execution guide](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md)
 for selection criteria, tuning scopes and transition restrictions.
 
-## Studio pins (editing vs deploy/Observe)
+## Studio instance selector
 
-Studio keeps two instance pins (#5174). The editing pin opens the project
-workspace. Deploy and Observe use the deploy pin only. The pins may differ, and
-a banner shows when they do. Changing one pin does not change the other. A
-missing deploy target is refused and is not replaced by the editing instance.
+Studio has one instance selector. The selected instance is where you edit,
+deploy and observe. Each instance holds its own copy of a project's workspace,
+and deploy reads the copy on the instance it deploys to, so Studio opens the
+selected instance's copy.
 
-- The **editing pin** opens the project workspace (S3): workspace reads and
-  saves, graph, reindex, Pull, and Restore. Products uses this pin. Switching it
-  does not change deploy or Observe. The toast is
-  `Editing workspace set to <name>. Deploy and Observe stay on their current instance.`
-- The **deploy pin** is the only Studio target for deploy and Observe. Connect
-  and Observe use this pin. Switching it does not change the editing workspace.
-  The toast is
-  `Deploy and Observe now use <name>. The editing workspace is unchanged.`
-- When both pins are set and they differ, `studio-pin-banner` reads
-  `You are editing on <editing name>. Deploys and Observe use <deploy name>.`
-- A missing deploy pin refuses deploy and Observe. The banner is
-  `Select a deploy instance to deploy and observe this project.` Set it with
-  `Set deploy to <name>` when one active or provisioning instance remains, or
-  the `Select deploy instance` menu when several remain: under that banner on
-  Products and in the project editor, on the Deploy selector in Connect and
-  Observe, and in the narrow-window section chip row when that row is not
-  already Deploy.
-- A missing editing pin refuses workspace opens. The banner is
-  `Select an instance to open this project.`
-- The first visit with no stored deploy pin seeds the deploy pin equal to the
-  editing pin. After that, each pin stays where it was set. A stored deploy id
-  that is no longer in the organization is missing. It is not replaced by the
-  editing pin.
-- MCP, CLI, and SDK deploy still pass `instance_id` for the instance you are
-  deploying to. That argument is the deploy target. It is not taken from the
-  editing pin. A missing or ambiguous target is refused (`ambiguous_instance`).
-  The editing pin and the deploy pin are independent targets.
-- A server-side deployment-row pin (exactly one live dedicated deployment row)
-  and stored `projects.instance_id` resolve the workspace bucket when a call
-  omits `instance_id`. They are not the Studio deploy pin. Deploy does not use
-  them to choose a target when several instances exist.
+- Workspace reads and saves, graph, reindex, Pull and Restore send the selected
+  instance as `instance_id`. Pull fills that instance's copy from its branch
+  (instance `metadata.repository_branch`, else the project branch, else `main`).
+- Deploy sends the selected instance as `instance_id`. Observe and Connect use
+  the same instance.
+- Switching the instance shows `Deploys and Observe now use <name>.`
+- With no instance selected, deploy and Observe are refused. The banner is
+  `Select an instance to deploy and observe.` Pick one from the selector, or
+  `Use <name>` when one active or provisioning instance remains.
+- If the project has no copy on the selected instance yet, workspace reads fail
+  with HTTP 409 `project_metadata_unavailable`. Pull from GitHub on that
+  instance to create it.
+- MCP, CLI and SDK deploy still pass `instance_id` for the instance you are
+  deploying to. A missing or ambiguous deploy target is refused
+  (`ambiguous_instance`).
+- When a workspace call omits `instance_id`, the server picks a copy: the one
+  instance with a deployment row, else stored `projects.instance_id`, else the
+  oldest live dedicated instance. This is workspace resolution only. Deploy does
+  not use it to choose a target when several instances exist.
 
 ## Design-time / runtime / global (ADR 0013)
 
@@ -204,8 +228,12 @@ binding `environment_key` disagrees with the instance.
 
 ## Happy-path flow
 
-1. `list_deployments` — see what's already deployed (filter by project,
-   instance, workflow, status).
+1. `list_deployments` — see what's already deployed. For **live status** of a
+   project or workflow on a chosen instance, **must** pass `instance_id` (and
+   usually `project_id` / `workflow_id`). Omitting `instance_id` returns rows
+   across all instances; never treat the newest `status=deployed` row as “live
+   for this project” without that filter (or filter client-side and fail
+   closed). See #5090 / ADR 0013 / #5087.
 2. `deploy_project` — deploy an entire project to an instance.
 3. `deploy_workflow` — deploy a single workflow (more targeted).
 4. `get_deployment` — check status of a specific deployment.
@@ -345,19 +373,19 @@ not reverse persisted schema or data changes.
 | ---------------- | --------------------- | ------------ | ------------------------------------------ | ---------------------------------------------------- |
 | `loxtep_build`   | `deploy_project`      | project      | `project_id`, `instance_id`                | `force_redeploy`                                     |
 | `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`                  |
-| `loxtep_observe` | `list_deployments`    | organization | —                                          | `project_id`, `instance_id`, `workflow_id`, `status` |
+| `loxtep_observe` | `list_deployments`    | organization | — (live status: pass `instance_id`)        | `project_id`, `instance_id`, `workflow_id`, `status` |
 | `loxtep_observe` | `get_deployment`      | organization | `deployment_id`                            | —                                                    |
 | `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`                                        |
 
 ## MCP mapping
 
-| Step            | Tool             | `operation`           | Scope        | Notes                                                          |
-| --------------- | ---------------- | --------------------- | ------------ | -------------------------------------------------------------- |
-| List            | `loxtep_observe` | `list_deployments`    | organization | Filter by `project_id`, `instance_id`, `workflow_id`, `status` |
-| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                           |
-| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; `skip_validation` bypasses pre-deploy checks  |
-| Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                             |
-| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                     |
+| Step            | Tool             | `operation`           | Scope        | Notes                                                                                     |
+| --------------- | ---------------- | --------------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| List            | `loxtep_observe` | `list_deployments`    | organization | Live status **requires** `instance_id`; also filter `project_id`, `workflow_id`, `status` |
+| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                      |
+| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; `skip_validation` bypasses pre-deploy checks                             |
+| Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                        |
+| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                                                |
 
 ## Deployment status polling rules
 
@@ -396,24 +424,25 @@ not reverse persisted schema or data changes.
   updated deployment payload. `list_deployments` items return `status` `failed`;
   `failure_reason` stays on the stored deployment payload. `get_runtime_mapping`
   then returns an error that the deploy failed and includes that error text. It
-  does not return a runtime mapping. There is no background sweeper. A row flips
-  only when one of those reads polls it. REST `GET /workflows/deployments` and
-  MCP `list_deployments` check every `pending` or `in_progress` row in the list
-  scope, persist those flips, then apply `status`, the total, and pagination. A
-  `status=pending` or `status=in_progress` list and its total omit rows this
-  read stored as `failed`. A `status=failed` list includes them. REST scope
-  before the check is the caller's organization, not-deleted deployments and
-  projects, and any `project_id`, `workflow_id`, `instance_id`, `type`,
-  `search`, and `orphaned` filters the caller passed. MCP scope before the check
-  is the caller's organization, not-deleted deployments and projects, and any
-  `project_id`, `workflow_id`, `instance_id`, and `orphaned` filters.
-  `list_deployments` has no `type` or `search` filter. Studio's deployment list
-  calls `GET /workflows/deployments` with `project_id`, `instance_id`, and
-  `page_size` and no `status` filter (`useDeploymentsQuery` →
-  `deploymentsApi.list` in `DeploymentStatusWidget`, `FlowsList`, and
-  `FlowStatusChip`), so that read checks every pending or in_progress row for
-  that project and instance. If that queued event is processed later, the
-  processor may still overwrite the row.
+  does not return a runtime mapping. A LeoCron bot
+  (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
+  rows without a poll. Poll paths still apply the same check on read. REST
+  `GET /workflows/deployments` and MCP `list_deployments` check every `pending`
+  or `in_progress` row in the list scope, persist those flips, then apply
+  `status`, the total, and pagination. A `status=pending` or
+  `status=in_progress` list and its total omit rows this read stored as
+  `failed`. A `status=failed` list includes them. REST scope before the check is
+  the caller's organization, not-deleted deployments and projects, and any
+  `project_id`, `workflow_id`, `instance_id`, `type`, `search`, and `orphaned`
+  filters the caller passed. MCP scope before the check is the caller's
+  organization, not-deleted deployments and projects, and any `project_id`,
+  `workflow_id`, `instance_id`, and `orphaned` filters. `list_deployments` has
+  no `type` or `search` filter. Studio's deployment list calls
+  `GET /workflows/deployments` with `project_id`, `instance_id`, and `page_size`
+  and no `status` filter (`useDeploymentsQuery` → `deploymentsApi.list` in
+  `DeploymentStatusWidget`, `FlowsList`, and `FlowStatusChip`), so that read
+  checks every pending or in_progress row for that project and instance. If that
+  queued event is processed later, the processor may still overwrite the row.
 - When the deployment bot gets several requests for the same workflow and
   instance in one batch, it keeps the newest and marks each older minted row
   `failed`. `failure_reason` is `superseded_in_batch`.
@@ -437,6 +466,13 @@ not reverse persisted schema or data changes.
 
 ## Pitfalls
 
+- **`list_deployments` live status needs `instance_id`.** Studio and ADR 0013
+  scope deploy status per selected instance (#5087). MCP `list_deployments`
+  still accepts an omitted `instance_id` and returns deployments across all
+  instances. For “is this project/workflow live on this instance?”, always pass
+  `instance_id` (or filter the result and fail closed if more than one instance
+  appears). Do not pick the newest `status=deployed` row across instances
+  (#5090).
 - **Display names come from the checked-in package.** For a GitHub-backed
   project, bot `name`, product `name`, and queue labels change only by editing
   workflow files, then `loxtep lint` → `loxtep push --workflow-id <id>` →
@@ -476,12 +512,14 @@ not reverse persisted schema or data changes.
   `deployments get`, MCP `get_deployment`, MCP `list_deployments`, and
   `get_runtime_mapping` (latest deployment row only) can store `failed` with
   `failure_reason` `never_started_pending`. The deployment bot can store
-  `superseded_in_batch` (polling rules above). There is no background sweeper.
-  Poll `get_deployment` for async deploy completion. `list_deployments` filters
-  on `deployed` for the deployed set. `status` is applied after the
-  never-started check. `status=pending` and `status=in_progress` lists and their
-  totals omit rows this read stored as `failed`. `status=failed` includes them.
-  See the polling rules for which filters are in scope on each path.
+  `superseded_in_batch` (polling rules above). A LeoCron bot
+  (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
+  rows without a poll. Poll paths still apply the same check on read. Poll
+  `get_deployment` for async deploy completion. `list_deployments` filters on
+  `deployed` for the deployed set. `status` is applied after the never-started
+  check. `status=pending` and `status=in_progress` lists and their totals omit
+  rows this read stored as `failed`. `status=failed` includes them. See the
+  polling rules for which filters are in scope on each path.
 - **Customer-VPC connections** (`network_binding: customer_vpc` / `private`,
   `require_private_network: true`, or `mongodb-source` / `mongodb`) register on
   `connectors-private`. Unset memory stays `connectors-private-512`. `256`,
@@ -543,8 +581,7 @@ shown, plus `project_id` or `workflow_id`. The HTTP 400 sets
 `deploy_workflow` calls `POST /workflows/deployments` and sends `instance_id`.
 The body's `instance_id` is the deploy target, and that instance selects the
 bucket. Pass the instance you are deploying to. In Studio that target is the
-deploy pin. A missing deploy pin is refused and is not replaced by the editing
-pin.
+selected instance. With no instance selected, deploy is refused.
 
 An omitted `instance_id`, an empty string, or the nil UUID
 `00000000-0000-0000-0000-000000000000` is allowed only when the organization has
@@ -603,44 +640,35 @@ instances exist returns HTTP 409 `ambiguous_instance` and does not insert the
 project. One dedicated instance, or none, stores no binding.
 
 Studio workspace reads, saves, graph, and reindex accept optional `instance_id`.
-Studio sends the editing pin on those calls. That pin is not the deploy pin. An
-explicit id must match the project's unique deployment-row pin or stored
-`projects.instance_id` when either is set (HTTP 409 `instance_id_mismatch` on
-conflict). Workspace handlers do not silently open another instance bucket or
-the platform bucket. Reindex POST runs the full workspace instance selection
-(pin or binding, then live dedicated instances) before enqueue and does not open
-S3. A conflict is HTTP 409 `instance_id_mismatch` and nothing is enqueued. An
-explicit id that is not a live instance of the organization is HTTP 404
-`target_instance_missing` and nothing is enqueued. An omitted id on an unbound
-project with two or more live dedicated instances is HTTP 409
-`ambiguous_instance` and nothing is enqueued. On success the event includes the
-resolved dedicated `instance_id`, including when the caller omitted it. When
-omitted on a workspace open, the bucket still opens via a deployment-row pin of
-exactly one live dedicated instance, then `projects.instance_id` — that is
-workspace resolution, not deploy targeting. Hosted MCP `reindex_workspace`
-accepts optional `instance_id` and runs the same resolve before emit. Omitting
-it on that unbound case fails the tool call (the `ambiguous_instance` message;
-HTTP 400 `tool_failed`, `error.details.error_class` `validation`). A stored
-`projects.instance_id` that is no longer live is HTTP 404 `tool_failed` with
-`error.details.error_class` `not_found`. `error.details.code` stays
-`tool_failed`; the domain code is not copied. CLI `push` reindex and SDK
-`projects.reindex` POST reindex with no `instance_id` and receive HTTP 409
-`ambiguous_instance` from the POST.
+Studio sends the selected instance on those calls. Any live instance of the
+organization may be named; it opens that instance's copy of the workspace.
+Workspace handlers do not silently open another instance bucket or the platform
+bucket. Reindex POST runs the same selection before enqueue and does not open
+S3. An explicit id that is not a live instance of the organization is HTTP 404
+`target_instance_missing` and nothing is enqueued. When `instance_id` is
+omitted, the selection is the one live dedicated instance with a deployment row,
+then stored `projects.instance_id`, then the oldest live dedicated instance —
+workspace resolution, not deploy targeting. On success the event includes the
+resolved dedicated `instance_id`, including when the caller omitted it. Hosted
+MCP `reindex_workspace` accepts optional `instance_id` and runs the same resolve
+before emit. A stored `projects.instance_id` that is no longer live is HTTP 404
+`tool_failed` with `error.details.error_class` `not_found`. `error.details.code`
+stays `tool_failed`; the domain code is not copied.
 
-In Studio, workspace storage is the editing pin's bucket. Open never copies from
-the platform bucket onto a dedicated `code_bucket`. When `.loxtep/project.json`
-is missing on the opened instance bucket, readers fail closed with HTTP 409
-`project_metadata_unavailable`, including when the platform bucket still has a
-copy. Materialize with pull from git / Studio on that instance. Pull and restore
-must send that instance's `instance_id`. Studio Pull requires the editing pin
-and never omits `instance_id`. Pull `PostInputSchema` requires `instance_id`
-(UUID). A missing, blank, or non-UUID `instance_id` is HTTP 400 from validation.
-CLI/SDK Pull require `instance_id` (fail closed; loxtep-sdk#125). MCP
-`restore_version` requires `version_id` and `instance_id` (UUID of the target
-instance). It forwards both to Pull (`commit_sha` + `instance_id`) and restores
-into that instance's workspace bucket. A missing, blank, or non-UUID
-`instance_id` fails validation. The entities GET message is
-`Project metadata is unavailable at <key>`.
+In Studio, workspace storage is the selected instance's bucket. Open never
+copies from the platform bucket onto a dedicated `code_bucket`. When
+`.loxtep/project.json` is missing on the opened instance bucket, readers fail
+closed with HTTP 409 `project_metadata_unavailable`, including when the platform
+bucket still has a copy. Materialize with pull from git / Studio on that
+instance. Pull and restore must send that instance's `instance_id`. Studio Pull
+sends the selected instance and never omits `instance_id`. Pull
+`PostInputSchema` requires `instance_id` (UUID). A missing, blank, or non-UUID
+`instance_id` is HTTP 400 from validation. CLI/SDK Pull require `instance_id`
+(fail closed; loxtep-sdk#125). MCP `restore_version` requires `version_id` and
+`instance_id` (UUID of the target instance). It forwards both to Pull
+(`commit_sha` + `instance_id`) and restores into that instance's workspace
+bucket. A missing, blank, or non-UUID `instance_id` fails validation. The
+entities GET message is `Project metadata is unavailable at <key>`.
 `migratePlatformWorkspaceToDedicatedInstance` throws if called
 (`Platform→dedicated migrate-on-open is deprecated (#5024).`).
 
@@ -649,15 +677,12 @@ open, including when the body omitted `instance_id` and the organization has one
 dedicated instance (or, with no dedicated instance, one active instance). That
 open reads that instance bucket only. A missing `code_bucket` is still HTTP 500
 `dedicated_bucket_missing`. Reindex POST runs the full selection before enqueue.
-A conflict is HTTP 409 `instance_id_mismatch` and nothing is enqueued. An
-explicit non-live id is HTTP 404 `target_instance_missing` and nothing is
-enqueued. An omitted id on an unbound project with two or more live dedicated
-instances is HTTP 409 `ambiguous_instance` and nothing is enqueued. Success
-returns `{ project_id, enqueued, correlation_id }` and the event includes the
-resolved dedicated `instance_id` even when the caller omitted it. When the event
-includes `instance_id`, the indexer bot opens that instance bucket only. A
-missing `.loxtep/project.json` there is `RuntimeError` `Indexing failed`, with
-the reader's message on the error payload.
+An explicit non-live id is HTTP 404 `target_instance_missing` and nothing is
+enqueued. Success returns `{ project_id, enqueued, correlation_id }` and the
+event includes the resolved dedicated `instance_id` even when the caller omitted
+it. When the event includes `instance_id`, the indexer bot opens that instance
+bucket only. A missing `.loxtep/project.json` there is `RuntimeError`
+`Indexing failed`, with the reader's message on the error payload.
 
 Export and unbound clone return 409 `project_metadata_unavailable` when the
 opened dedicated bucket lacks `.loxtep/project.json`.
