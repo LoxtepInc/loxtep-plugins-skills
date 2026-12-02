@@ -93,7 +93,8 @@ ships (e.g. new workflow guides or retired transform types).
 | **Cursor (team marketplace)** | Admin **Refresh** (or enable **Auto Refresh** + Cursor GitHub App), then refocus/restart Cursor |
 | **Cursor (Import / local)** | Re-import the repo or reinstall the `cursor/` plugin |
 | **Claude Code** | `claude plugin marketplace update` then `claude plugin install loxtep-claude@loxtep` |
-| **Kiro / OpenCode / Antigravity** | Re-import or re-copy from this repo / the release artifact |
+| **Kiro / OpenCode** | Re-import or re-copy from this repo / the release artifact |
+| **Antigravity** | `agy plugin install` the `antigravity/` directory from this repo or the release artifact |
 
 Your agent may nudge you when skills look stale relative to live MCP ops. MCP-only
 JSON configs do not need a skills refresh — only the plugin/skills install does.
@@ -219,10 +220,16 @@ See [`codex/README.md`](codex/README.md) for details.
 
 ### Antigravity
 
-Antigravity supports hosted MCP and OAuth directly. Use `serverUrl`; do not put
-`mcp-remote` in front of it.
+Antigravity supports hosted MCP and OAuth directly. Install the `antigravity/`
+plugin. Use `serverUrl`; do not put `mcp-remote` in front of it.
 
-**IDE:** Agent panel → **⋯ → MCP Servers → Manage MCP Servers → View raw config** (edits `~/.gemini/config/mcp_config.json`).
+```bash
+agy plugin validate ./antigravity
+agy plugin install ./antigravity
+agy plugin list
+```
+
+Manual MCP fallback: Agent panel → **⋯ → MCP Servers → Manage MCP Servers → View raw config** (edits `~/.gemini/config/mcp_config.json`).
 
 ```json
 {
@@ -234,7 +241,7 @@ Antigravity supports hosted MCP and OAuth directly. Use `serverUrl`; do not put
 }
 ```
 
-Install skills (shared across Antigravity IDE + CLI):
+Manual skills fallback (shared across Antigravity IDE + CLI):
 
 ```bash
 mkdir -p ~/.gemini/skills
@@ -336,7 +343,7 @@ plugin **or** `npx skills` — to avoid duplicate skill copies.
 | **Claude** | Claude Code & Cowork | [claude/](claude/) | Marketplace plugin **`loxtep-claude@loxtep`**. Hosted MCP, 29 skills, auth rule. |
 | **OpenCode** | OpenCode | [opencode/](opencode/) | `opencode.json` (`type: remote`) + 29 skills. Native OAuth. |
 | **Kiro** | Kiro IDE | [kiro/](kiro/) | Kiro Power (`kiro/power/`) or MCP config. 29 skills + 13 steering guides. |
-| **Antigravity** | Google Antigravity | [antigravity/](antigravity/) | Native `serverUrl` MCP + OAuth. 29 skills in `~/.gemini/skills/`. |
+| **Antigravity** | Google Antigravity | [antigravity/](antigravity/) | `agy plugin install` of `antigravity/`. Native `serverUrl` MCP + OAuth. 29 skills. |
 | **Codex** | OpenAI Codex | [codex/](codex/) | `codex plugin add loxtep-codex@loxtep`, or `~/.codex/config.toml` plus `codex mcp login loxtep`. |
 | **Grok** | Grok | [grok/](grok/) | User-marketplace plugin or generated skill bundles; hosted MCP + OAuth. |
 
@@ -346,7 +353,7 @@ plugin **or** `npx skills` — to avoid duplicate skill copies.
 - **claude/** — Claude Code / Cowork plugin (`.claude-plugin/`, skills).
 - **opencode/** — OpenCode (terminal/desktop/IDE): `opencode.json`, skills.
 - **kiro/** — Kiro IDE: MCP config and README.
-- **antigravity/** — Antigravity IDE: MCP config and README.
+- **antigravity/** — Antigravity plugin: `plugin.json`, logo, `serverUrl` MCP config, skills, and README.
 - **codex/** — Codex CLI/IDE: TOML snippet and README.
 - **grok/** — Grok skill bundles and install guidance.
 
