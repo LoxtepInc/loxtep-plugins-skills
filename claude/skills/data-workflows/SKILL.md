@@ -114,6 +114,15 @@ for geo) and/or project `.loxtep/connection-bindings.json` — not two connector
 in one scalar `connector_id`. Legacy `connector_id` is the home-instance default
 only. See ADR 0013 §5 / #4876.
 
+Per-instance **source** policy (CDC, collection filters, and other
+non-credential fields) is `configuration.source_settings`, not `bindings[]`.
+Exact `instance_id` wins over `environment_key`. Entries cannot override
+`custom_settings`, credentials, TLS CA, execution, or checkpoints. MongoDB
+`cdc` in a source-settings entry is a top-level `configuration` field.
+Deploying a consuming definition requires a platform release that includes the
+resolver. See
+[`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
+
 **Data-product runtime slots** declare expected queues/bots/storage per env as
 `runtime_slots[]` on the data-product entity (prefer `environment_key`; optional
 `instance_id` for geo) and/or `.loxtep/data-product-runtime-slots.json`. Deploy
@@ -191,9 +200,15 @@ calls.
 
 ### Write bundles to disk — do not author inline-only
 
-`save_workflow_bundle` persists to Loxtep's org workspace store (S3 under
-`organizations/.../workflows/{workflow_id}/`). That is **server-side state** —
-not a substitute for files in the user's repo.
+`save_workflow_bundle` writes to the resolved instance workspace bucket. Object
+keys are
+`organizations/{organization_id}/projects/{project_id}/workflows/{workflow_id}/`.
+That is **server-side state** — not a substitute for files in the user's repo.
+Optional `instance_id` (UUID) selects the bucket: explicit argument, then
+session instance, then the canonical project resolve (the one live dedicated
+instance with a deployment row, else stored `projects.instance_id`, else the
+oldest live dedicated instance). A refused target fails the call and writes
+nothing, including on `dry_run` (no fallback to the platform bucket).
 
 | Correct                                                                                                               | Wrong                                                                                         |
 | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -897,15 +912,12 @@ only. **Queues and bots do not exist until the project is deployed to an
 instance.** If the user wants to write events via the SDK, they must deploy
 first.
 
-Studio keeps two instance pins (#5174). The editing pin opens the project
-workspace. Deploy and Observe use the deploy pin only. Switching one pin does
-not change the other. When they differ, `studio-pin-banner` reads
-`You are editing on <editing name>. Deploys and Observe use <deploy name>.` A
-missing deploy pin refuses deploy and Observe. The banner is
-`Select a deploy instance to deploy and observe this project.` Pass that deploy
-pin as `instance_id`. Do not send the editing pin in its place. The editing pin
-and the deploy pin are independent targets. See **`loxtep-deployments`**, Studio
-pins.
+Studio has one instance selector. The selected instance is where you edit,
+deploy and observe: each instance holds its own copy of the project workspace,
+and deploy reads the copy on the target instance. With no instance selected,
+deploy and Observe are refused with `Select an instance to deploy and observe.`
+Pass the instance you are deploying to as `instance_id`. See
+**`loxtep-deployments`**, Studio instance selector.
 
 **Deploy via MCP (`loxtep_build` facade):**
 
@@ -1053,8 +1065,10 @@ and queue to target:
    then applies `status`, the total, and pagination. A `status=pending` or
    `status=in_progress` list omits rows this read stored as `failed`. A
    `status=failed` list includes them. `get_runtime_mapping` applies the check
-   to the latest deployment row only, then reports the deploy as failed. There
-   is no background sweeper.
+   to the latest deployment row only, then reports the deploy as failed. A
+   LeoCron bot (`sweep-never-started-deployments`, every 5 minutes) also marks
+   those stale rows without a poll. Poll paths still apply the same check on
+   read.
 5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
    returns the deployed bot ID and queue names
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
@@ -1141,7 +1155,7 @@ Notes:
 | 2    | Which org?                                  | `loxtep_session`   | `get_current_organization`                                                                                                                                                                                                        | organization                                    | —                                                                                                                                        |
 | 3    | List/create/update/delete projects + status | `loxtep_workspace` | `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `get_project_workspace_status`, `list_project_changes`, `plan_project_materialization`                                                      | organization                                    | `name`, `instance_id` when two or more dedicated instances exist, ids, materialization_plan                                              |
 | 4    | Templates                                   | `loxtep_connect`   | `list_templates`, `get_template`, `apply_template`                                                                                                                                                                                | organization / **project** for `apply_template` | `apply_template`: `project_id`, `template_type`, `template_slug`                                                                         |
-| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`                                                                                                                             |
+| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle` also takes optional `instance_id`                                                                   |
 | 6    | Existing Trigger/Target connections         | `loxtep_build`     | `list_triggers`/`list_targets`, `get_*`, `update_*`, `delete_*`, `test_*`                                                                                                                                                         | **project**                                     | `project_id` — new tails via bundle, not create\_\* ops                                                                                  |
 | 7    | Data products (inspect/update after deploy) | `loxtep_build`     | `list_data_products`, `get_data_product`, `get_lexicon`, `update_data_product`, `delete_data_product`                                                                                                                             | **project** or org per op                       | **Do not** `create_data_product` — author via bundle `data-products/{id}.json`                                                           |
 | 8    | Delivery (outbound)                         | `loxtep_build`     | `get_entity_schemas` (`pattern: "delivery"`), `save_workflow_bundle`, `list_workflows`, `list_delivery_grants` / `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant`, `deploy_workflow`                        | **project** (grants list/get are org-scoped)    | DPT head + Target `connections/{id}.json` + `connector_id` + `delivery_config`; grant before deploy; list workflows via `list_workflows` |
@@ -1213,24 +1227,36 @@ objective and measured bottleneck. Keep one worker when it meets the objective.
 
 - **Fanout:** one stream and one checkpoint; multiple Lambda invocations process
   work and converge to that checkpoint. Choose it for independent, repeatable
-  work that benefits from parallel processing with one logical consumer.
-  `instances` includes the processing parent. A slower invocation can constrain
-  the common checkpoint; output can be visible before convergence and repeated
-  on retry. Key routing within a run is not durable ownership or a general
-  per-key ordering guarantee.
+  work that benefits from parallel processing with one logical consumer. Fixed
+  `instances` includes the processing parent, or set `dynamic_fanout` instead of
+  a fixed count. A slower invocation can constrain the common checkpoint; output
+  can be visible before convergence and repeated on retry. Key routing within a
+  run is not durable ownership or a general per-key ordering guarantee.
 - **Partitioning:** a fixed number of workers split key ownership; each worker
-  maintains its own checkpoint. Choose it for stable key ownership and
-  independent progress on a durable input queue. Preserve downstream per-key
-  ordering/idempotency. Hot keys are not split and no global order is promised.
+  maintains its own checkpoint. Optional `instances` (integer 1–20, default 1,
+  including that partition's parent) runs native fanout inside each partition,
+  or set `dynamic_fanout` instead of a fixed count; checkpoint convergence stays
+  within the partition. Changing only `instances` or the dynamic policy is
+  ordinary save/deploy and reuses worker identities. Choose it for stable key
+  ownership and independent progress on a durable input queue. Preserve
+  downstream per-key ordering/idempotency. Hot keys are not split and no global
+  order is promised.
 
 Read
 [native node execution](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md)
 and the target's canonical schemas before authoring. These controls are
 introduced by Loxtep #5250 and SDK/CLI #134; #5446 applies them at the shared
 stream layer for every stream consumer, including routes. Verify deployed/schema
-support before use. The top-level node `execution` field supports `single`,
-fanout with `instances` (1–20) and `key`, or partitioning with `partition_count`
-(1–256) and the same `key` union: `event_id`, `mongodb_document_id`, or
+support before use. The top-level node `execution` field supports `single`;
+fanout with `key` and either `instances` (1–20) or `dynamic_fanout` (not both);
+or partitioning with `partition_count` (1–256), the same `key`, and either
+optional `instances` (1–20, default 1, including the parent) or `dynamic_fanout`
+instead of a fixed count.
+`dynamic_fanout: { enabled: true, min?, max?, queue_position? }` defaults to min
+1, max 10, queue_position 2 (min/max integers 1–20, min ≤ max; `queue_position`
+number > 0). See
+[Dynamic fanout](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md#dynamic-fanout).
+The `key` union is `event_id`, `mongodb_document_id`, or
 `{ fields: [1–16 unique payload dot paths], on_missing?: error|event_id }`.
 `on_missing` defaults to `error`. Selected JSON values keep their types; equal
 keys stay on the same worker. MongoDB lookup commonly uses
@@ -1420,6 +1446,10 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `list_workflows`.
 - **Target-only delivery bundle** — Save rejects a delivery graph whose head is
   not a `data-product-trigger` (`DELIVERY_FIRST_NODE_NOT_DATA_PRODUCT_TRIGGER`).
+- **`configuration.source_settings`** — per-instance source policy selected at
+  deploy. Cannot override `custom_settings`, credentials, CA, execution, or
+  checkpoints. See
+  [`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
 - **Write-policy keys under `configuration`** — refused; use `delivery_config`.
   For Postgres Targets: use `table` or `destination_table` (not `dest_table`).
   Unset `insert_batch_size` is the documented default 1000, written at save and
@@ -1452,24 +1482,29 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `tool_failed`. Forwarded `details.code` is `target_instance_missing`.
 - **Opening an existing workspace / `reindex_workspace`** — hosted MCP
   `reindex_workspace` accepts optional `instance_id` and passes it to the same
-  resolve as Studio / POST reindex (fail-closed `ambiguous_instance` when
-  omitted on an ambiguous org). `get_workflow_graph` and `patch_workflow_graph`
-  do not take `instance_id`. Studio sends the editing pin on workspace HTTP
-  calls. That pin is not the deploy/Observe pin, and switching one does not
-  retarget the other. On an unbound project in an org with two or more live
-  dedicated instances, omitted MCP `reindex_workspace` fails the tool call
-  before enqueue. `requestWorkspaceReindex` throws before emit. The tool error
-  text is
-  `Organization has N dedicated instances and the project workspace bucket is ambiguous. Refusing to fall back to the platform bucket.`
-  The tools/call response is HTTP 400 `tool_failed` with
-  `error.details.error_class` `validation`. `error.details.code` stays
-  `tool_failed`; the domain code is not copied. A stored `projects.instance_id`
-  that is no longer live is HTTP 404 `tool_failed` with
-  `error.details.error_class` `not_found`. `get_workflow_graph` /
+  resolve as Studio / POST reindex. `get_workflow_graph` and
+  `patch_workflow_graph` do not take `instance_id`. Studio sends the selected
+  instance on workspace HTTP calls, the same instance it deploys to and
+  observes. On an unbound project in an org with two or more live dedicated
+  instances, an omitted `instance_id` uses the oldest live dedicated instance. A
+  stored `projects.instance_id` that is no longer live is HTTP 404 `tool_failed`
+  with `error.details.error_class` `not_found`. `get_workflow_graph` /
   `patch_workflow_graph` use the platform bucket via CustomerWorkspaceService,
   not `openProjectWorkspaceStorage`. CLI `push` reindex and SDK
-  `projects.reindex` POST reindex with no `instance_id` and receive HTTP 409
-  `ambiguous_instance` from the POST. Nothing is enqueued.
+  `projects.reindex` POST reindex with no `instance_id` and get the same
+  default.
+- **`save_workflow_bundle` instance selection** — hosted MCP accepts optional
+  `instance_id` (UUID). Precedence: explicit argument, then session
+  `instance_id`, then the canonical project resolve (the one live dedicated
+  instance with a deployment row, else stored `projects.instance_id`, else the
+  oldest live dedicated instance). The tool calls `openProjectWorkspaceStorage`
+  before save, including when `dry_run` is true. A refused selection writes
+  nothing (no fallback to the platform bucket). tools/call mapping matches other
+  workspace-bucket throws: `target_instance_missing` is HTTP 404 `tool_failed`
+  with `error.details.error_class` `not_found`. Other workspace-bucket refusals
+  are HTTP 400 `tool_failed` with `error.details.error_class` `validation`.
+  Wrapper `error.details.code` stays `tool_failed`; the domain code is not
+  copied. (From code and unit tests, not a live API call.)
 - **Product storage key** — one identity. `is_primary_key`, `schema.key` (same
   fields, field order), and the primary entity `natural_key` (those names joined
   with commas). Applying a shape writes `schema.key`. The Iceberg writer
@@ -1593,3 +1628,4 @@ Reconnect the Loxtep MCP server to re-trigger OAuth — see **`loxtep-auth`**.
 ## References
 
 - [User story catalog](../../../docs/skills-user-stories.md) (this repo)
+- [Instance-specific source settings](../../../docs/workflows/instance-source-settings.md)

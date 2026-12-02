@@ -74,29 +74,30 @@
   divergent fields. Vacuous override coverage is not meaning.
 - `metric-grain-alignment` is always advisory, so it never blocks Ready even
   when unsatisfied. It does not require metrics. The gate is satisfied only when
-  no metrics are attached. An attached id with no active metric in this
-  organization (deleted, inactive, or unknown) fails the readiness load with
-  `Attached metric definition(s) not found or not active: <comma-separated ids>`
-  and does not return a gate result. A data product list that includes readiness
-  fails the whole request when one product has such an id. Remove the stale ids
-  with `PUT /dataproducts/dataproducts/{data_product_id}/attached-metrics` and
-  body field `metric_definition_ids` set to the ids to keep. Leave stale ids out
-  of that list; an empty list clears them. A stale id in the body is refused
-  with 400 `One or more metrics are not servable for this data product`
-  (`metric not found or not active`) and the attached list is not changed. Any
-  other id that is not servable for this product is refused the same way. Known
-  issue: #5332. This refusal may change. Readiness compares each attached active
-  metric's grain to the product Shape grain (same text, ignoring letter case and
-  surrounding spaces). It is unsatisfied when active metrics are attached and
-  the product grain is missing, or when an attached active metric has no grain
-  or a different grain (including after the Shape grain changes). The readiness
-  response then has `required: false`, `satisfied: false`, and remediation text.
-  Report it as an advisory warning.
+  no metrics are attached. Readiness compares each attached active metric's
+  grain to the product Shape grain (same text, ignoring letter case and
+  surrounding spaces). The gate is unsatisfied in three cases:
 
-  Remediation when the product grain is missing: "Product grain is undeclared
-  while metrics are attached. Declare Shape grain so metric grains can be
-  verified." Remediation on a mismatch:
-  `Attached metric grain must match product grain "<product grain>". Mismatched: <metric names>.`
+  - An attached metric id has no active definition in this organization
+    (deleted, inactive, or unknown). Remediation:
+    `Attached metric definition(s) not found or not active: <comma-separated ids>. Remove stale attached metric ids from this product (PUT attached-metrics with the ids to keep).`
+    Stale ids do not hard-fail the readiness load or the data product list.
+    Remove them with
+    `PUT /dataproducts/dataproducts/{data_product_id}/attached-metrics` and body
+    field `metric_definition_ids` set to the ids to keep. Leave stale ids out of
+    that list; an empty list clears them. A stale id in the body is refused with
+    400 `One or more metrics are not servable for this data product`
+    (`metric not found or not active`) and the attached list is not changed. Any
+    other id that is not servable for this product is refused the same way.
+  - Active metrics are attached and the product grain is missing. Remediation:
+    "Product grain is undeclared while metrics are attached. Declare Shape grain
+    so metric grains can be verified."
+  - An attached active metric has no grain or a different grain (including after
+    the Shape grain changes). Remediation:
+    `Attached metric grain must match product grain "<product grain>". Mismatched: <metric names>.`
+
+  The readiness response then has `required: false`, `satisfied: false`, and
+  remediation text. Report it as an advisory warning.
 
   Attaching a metric is separate. When the product Shape grain is declared, a
   metric with no grain or a differing grain is not servable and the attach is
