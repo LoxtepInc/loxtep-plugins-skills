@@ -33,8 +33,11 @@ const SHIPPED_CONFIGS = [
   'kiro/power/mcp.json',
   'antigravity/mcp_config.json',
   'codex/config.snippet.toml',
+  'codex/.mcp.json',
+  'codex/.codex-plugin/plugin.json',
   '.claude-plugin/marketplace.json',
   '.cursor-plugin/marketplace.json',
+  '.agents/plugins/marketplace.json',
   'server.json',
   'smithery.yaml',
 ];

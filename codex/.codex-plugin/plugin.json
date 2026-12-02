@@ -1,0 +1,39 @@
+{
+  "name": "loxtep-codex",
+  "displayName": "Loxtep",
+  "version": "1.1.41",
+  "description": "The AI-first, governed data layer for your business, in Codex. Connect your data (Postgres, Shopify, Stripe, webhooks) and query it from your agent over hosted MCP, with audit and field masking on by default.",
+  "author": {
+    "name": "Loxtep",
+    "email": "support@loxtep.io"
+  },
+  "homepage": "https://loxtep.io",
+  "repository": "https://github.com/LoxtepInc/loxtep-plugins-skills",
+  "license": "MIT",
+  "keywords": [
+    "data-products",
+    "event-streaming",
+    "data-governance",
+    "semantic-layer",
+    "ai-context",
+    "lineage",
+    "mcp",
+    "real-time",
+    "catalog",
+    "sql-analytics",
+    "codex"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Loxtep",
+    "shortDescription": "AI-first governed data layer over hosted MCP.",
+    "developerName": "Loxtep",
+    "category": "Productivity",
+    "websiteURL": "https://loxtep.io",
+    "defaultPrompt": [
+      "Search the semantic layer for how we define churn.",
+      "Show lineage impact before changing a data product."
+    ]
+  }
+}

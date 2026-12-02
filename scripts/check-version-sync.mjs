@@ -21,8 +21,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION_SOURCES = [
   { path: '.claude-plugin/marketplace.json', versionPath: ['version'] },
   { path: '.cursor-plugin/marketplace.json', versionPath: ['version'] },
+  { path: '.agents/plugins/marketplace.json', versionPath: ['version'] },
   { path: 'claude/.claude-plugin/plugin.json', versionPath: ['version'] },
   { path: 'cursor/.cursor-plugin/plugin.json', versionPath: ['version'] },
+  { path: 'codex/.codex-plugin/plugin.json', versionPath: ['version'] },
   { path: 'antigravity/plugin.json', versionPath: ['version'] },
   { path: 'server.json', versionPath: ['version'] },
 ];
@@ -31,6 +33,7 @@ const VERSION_SOURCES = [
 const MARKETPLACE_PLUGIN_ENTRIES = [
   '.claude-plugin/marketplace.json',
   '.cursor-plugin/marketplace.json',
+  '.agents/plugins/marketplace.json',
 ];
 
 function readJson(rel) {
@@ -106,7 +109,7 @@ if (unique.length > 1) {
 }
 
 // Provider clients that ship skills but no plugin.json today — document, don't invent.
-const skillOnlyClients = ['codex', 'kiro', 'opencode'];
+const skillOnlyClients = ['kiro', 'opencode'];
 for (const client of skillOnlyClients) {
   const pluginJsonCandidates = [
     `${client}/.codex-plugin/plugin.json`,
