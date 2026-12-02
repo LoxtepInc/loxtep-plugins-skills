@@ -1220,34 +1220,40 @@ objective and measured bottleneck. Keep one worker when it meets the objective.
   per-key ordering guarantee.
 - **Partitioning:** a fixed number of workers split key ownership; each worker
   maintains its own checkpoint. Choose it for stable key ownership and
-  independent progress in MongoDB latest-state lookup processing. Preserve the
-  existing handler sequencing and downstream per-key ordering/idempotency
-  contract. Hot keys are not split and no global order is promised.
+  independent progress on a durable input queue. Preserve downstream per-key
+  ordering/idempotency. Hot keys are not split and no global order is promised.
 
 Read
 [native node execution](https://github.com/LoxtepInc/loxtep/blob/development/docs/guides/node-execution.md)
 and the target's canonical schemas before authoring. These controls are
-introduced by Loxtep #5250 and SDK/CLI #134; verify deployed/schema support
-before use. The top-level node `execution` field supports `single`, fanout with
-`instances` (1–20) and `key`, or lookup partitioning with `partition_count`
-(1–256) and `key: mongodb_document_id`. MongoDB lookup fanout uses that same
-document key; eligible stateless transforms use `event_id` or supported payload
-fields. Capture connections, Targets and specialized/stateful transforms are not
-implicitly eligible. Omission preserves current single-worker behavior.
+introduced by Loxtep #5250 and SDK/CLI #134; #5446 applies them at the shared
+stream layer for every stream consumer, including routes. Verify deployed/schema
+support before use. The top-level node `execution` field supports `single`,
+fanout with `instances` (1–20) and `key`, or partitioning with `partition_count`
+(1–256) and the same `key` union: `event_id`, `mongodb_document_id`, or
+`{ fields: [1–16 unique payload dot paths], on_missing?: error|event_id }`.
+`on_missing` defaults to `error`. Selected JSON values keep their types; equal
+keys stay on the same worker. MongoDB lookup commonly uses
+`mongodb_document_id`. Studio Execution settings appear for all nodes and always
+offer partitioning. Fanout and partitioning require a durable input queue.
+Omission preserves current single-worker behavior.
 
 Save through the existing bundle/entity path. Do not ask customers for worker
 indexes, generated bot IDs or checkpoint locations. An established partition
 layout cannot be resized by ordinary deployment, by changing group identity, or
 by resetting checkpoints. Use the explicit `transition_partitions` operation for
-count changes from 1 through 256 (increase or decrease). Preview the exact
-instance, save desired execution, then apply with the plan_token. It manages
-pause/idle, preserves old cursors, creates replacements at the oldest committed
-checkpoint and unpauses after ownership is committed. Reprocessing is possible
-and requires owner authorization. Resume incomplete phases with the same token;
-never manually unpause a pending group. An older native stack needs the cutover
-API installed first; do not bypass `native_cutover_unavailable`. Use
-`loxtep-deployments` to verify the complete native worker set and
-configured/effective checkpoint model after an authorized deployment.
+count changes from 1 through 256 (increase or decrease) on any stream node.
+Supply `node_id` (or `connection_id` for existing clients — exactly one),
+`instance_id`, and `partition_count`. Legacy `connection_id` callers get
+`connection_id` back in the result. Preview the exact instance, save desired
+execution, then apply with the plan_token. It manages pause/idle, preserves old
+cursors, creates replacements at the oldest committed checkpoint and unpauses
+after ownership is committed. Reprocessing is possible and requires owner
+authorization. Resume incomplete phases with the same token; never manually
+unpause a pending group. An older native stack needs the cutover API installed
+first; do not bypass `native_cutover_unavailable`. Use `loxtep-deployments` to
+verify the complete native worker set and configured/effective checkpoint model
+after an authorized deployment.
 
 Memory, read batch size, lookup query size/concurrency and S3 chunk size remain
 separate controls. Multiply per-invocation resources by active workers when

@@ -6,7 +6,7 @@
 
 Because AI agents need more than API access, Loxtep maintains a **semantic layer, ontology, and runtime context** (entity knowledge, decision traces, process graphs) that your Antigravity agent can query and extend.
 
-This directory connects Antigravity to that platform via hosted MCP (`serverUrl` in `mcp_config.json`) and scoped skills.
+This directory is an Antigravity plugin (`plugin.json`, `skills/`, and hosted MCP via `serverUrl` in `mcp_config.json`).
 
 This directory lives in the [loxtep-plugins-skills](https://github.com/LoxtepInc/loxtep-plugins-skills) repo under `antigravity/`.
 
@@ -37,9 +37,23 @@ This directory lives in the [loxtep-plugins-skills](https://github.com/LoxtepInc
 
 ## Install
 
-### 1. Add the Loxtep MCP server
+### 1. Install the plugin
 
-Write a `serverUrl` entry in `mcp_config.json`. Do not use `mcp-remote`, a `command`/`args` stdio bridge, or `@loxtep/customer-mcp-server`. Official page checked 2026-10-27: [Antigravity MCP](https://antigravity.google/docs/mcp).
+From a checkout of this repo, validate the bundle and install it. `agy plugin install` loads `plugin.json`, `skills/`, and `mcp_config.json`. The MCP entry stays `serverUrl` only. Do not use `mcp-remote`, a `command`/`args` stdio bridge, or `@loxtep/customer-mcp-server`.
+
+```bash
+agy plugin validate ./antigravity
+agy plugin install ./antigravity
+agy plugin list
+```
+
+`agy plugin validate` passes when `plugin.json` and `mcp_config.json` are valid. `agy plugin validate --strict` also reports a warning for each skill whose body is longer than 24,000 bytes. Antigravity loads the first 24,000 bytes of those skills. That warning is the skill text, not the manifest.
+
+Plugin layout and commands: [Build plugins](https://antigravity.google/docs/build-plugins/). Hosted MCP field: [Antigravity MCP](https://antigravity.google/docs/mcp).
+
+### 2. Manual MCP server (fallback)
+
+Write a `serverUrl` entry in `mcp_config.json` when you are not installing the plugin directory.
 
 **IDE:** Agent panel → **⋯ → MCP Servers → Manage MCP Servers → View raw config**
 
@@ -63,9 +77,9 @@ Remote servers use Streamable HTTP. The remote field is `serverUrl` (`url` also 
 
 Antigravity runs OAuth for servers that support dynamic client registration. Loxtep uses that flow, so no `oauth` client id is required.
 
-### 2. Install skills
+### 3. Manual skills (fallback)
 
-Skills for Antigravity IDE + CLI (shared):
+`agy plugin install` loads `skills/` from the plugin. To copy them yourself for Antigravity IDE + CLI:
 
 ```bash
 mkdir -p ~/.gemini/skills
@@ -74,11 +88,11 @@ cp -r antigravity/skills/* ~/.gemini/skills/
 
 Verify with `/skills` in Antigravity CLI if installed.
 
-### 3. Authenticate
+### 4. Authenticate
 
 On first connection, Antigravity opens the browser for OAuth. If it does not start, open Agent settings → Customizations and click **Authenticate** next to `loxtep`. Finish the browser flow and paste the authorization code if asked. Tokens are stored in `~/.gemini/antigravity/mcp_oauth_tokens.json`.
 
-### 4. Use the tools
+### 5. Use the tools
 
 The agent sees `loxtep_*` tools; each call sets **`operation`** plus arguments.
 
