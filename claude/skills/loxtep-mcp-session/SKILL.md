@@ -109,6 +109,11 @@ context. Keep approvals for connecting sources and promoting business meaning.
 `get_started` is not published in ontology-only mode. Use the allowed meaning
 tools there; do not bypass the org's publication policy.
 
+`streaming_only` does not list `loxtep_meaning`, `loxtep_package_review`,
+`loxtep_context`, or `loxtep_review`. If ListTools omits them, that is the org
+publication policy. Do not call them, and do not treat the omission as a broken
+client or a missing install.
+
 ## Permission denials
 
 - Tools enforce **resource:action**-style RBAC (e.g. create vs read). If a call
