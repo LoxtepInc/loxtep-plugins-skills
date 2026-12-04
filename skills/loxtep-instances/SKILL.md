@@ -35,9 +35,12 @@ description:
   `{ "operation": "list_instances" | "create_instance" | "update_instance" | "get_deployment_urls" | "register_infrastructure" | "get_infrastructure" | "register_custom_bot" | "list_custom_bots" | "get_custom_bot" | "update_custom_bot" | "deregister_custom_bot" | "reconcile_custom_bots", ...fields }`
 
 There is no MCP operation to detach an instance or to delete an instance. Do not
-invent one. Use the REST calls in
-[Stop managing an instance](#stop-managing-an-instance), or **Stop managing** /
-**Delete** on the organization Instances page.
+invent one. Stop managing uses the REST call in
+[Stop managing an instance](#stop-managing-an-instance). A customer org member,
+including an org admin with `instances:delete`, does not see **Delete** on
+`/org/instances`. `DELETE /organizations/instances/{instance_id}` returns
+**403** for that caller. Only a platform-organization `super_admin` or
+`support_agent` deletes an instance, from Platform Admin.
 
 ### Paid provisioning — Stripe Checkout
 
@@ -86,12 +89,16 @@ While `status` is `detached`:
 Deploying a project or a workflow to that instance attaches it again (`status`
 returns to `active`).
 
-`DELETE /organizations/instances/{instance_id}` returns **400**
-`STACK_TEARDOWN_CONFIRMATION_REQUIRED` when the instance is self-hosted
+A customer org member, including an org admin with `instances:delete`, does not
+call `DELETE /organizations/instances/{instance_id}`. That call returns **403**
+`instance_delete_forbidden`. Only a platform-organization `super_admin` or
+`support_agent` deletes, from Platform Admin. For that caller, DELETE returns
+**400** `STACK_TEARDOWN_CONFIRMATION_REQUIRED` when the instance is self-hosted
 (`metadata.instance_type` or `connection_details.type`) and metadata has a
 non-empty `stack_name`, `rstreams_stack_prefix`, or `runtimes_stack_name`,
 unless the body is `{ "confirm_stack_teardown": true }`. `stack_id` alone does
-not require that flag.
+not require that flag. Platform Admin sends that body only when **Remove the
+stack for this instance** is checked. An unchecked control omits the body.
 
 ## list_instances
 
