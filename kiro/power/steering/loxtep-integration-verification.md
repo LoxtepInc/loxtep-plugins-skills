@@ -44,11 +44,14 @@ bots, products or queues just to copy records for comparison.
    `get_data_comparison_run` / `list_data_comparison_findings`. Digests are
    server-side (`privacy.digest_mode: server_side_row_hash` or
    `external_reference_digests`); findings return differing field _names_ only.
-   Requires `data_products:pipeline_read`. At least one side must be
-   Loxtep-managed warehouse storage. For MongoDB/PostgreSQL fidelity, put
-   precomputed digests on a `reference_digests` side (`key_values`,
-   `field_digests`, `row_hash`) — never upload restricted cleartext; API
-   responses redact row payloads.
+   When the products are attached to a Stage (or other non-default) instance,
+   pass that instance's uuid as `instance_id` on `create_data_comparison`;
+   without it the worker reads the organization-wide catalog and can fail with
+   `Data product <id> is not in the warehouse catalog`. Requires
+   `data_products:pipeline_read`. At least one side must be Loxtep-managed
+   warehouse storage. For MongoDB/PostgreSQL fidelity, put precomputed digests
+   on a `reference_digests` side (`key_values`, `field_digests`, `row_hash`) —
+   never upload restricted cleartext; API responses redact row payloads.
 3. Preserve value types, array order and declared normalization in any digest.
    Record the projection revision. A projection failure is an uncomparable
    source record, not a successful match or an extra destination row.
