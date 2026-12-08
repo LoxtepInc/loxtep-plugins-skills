@@ -3,10 +3,10 @@ name: loxtep-semantic-layer
 description:
   Use when the user wants to search the semantic layer, retrieve semantic
   artifacts, check semantic completeness, manage canonical knowledge (strategy,
-  positioning, brand voice, org structure, process docs), stage/review/approve
-  semantic packages (HITL before deploy), maintain shared organization meaning
-  independently of products, or review typed semantic proposals and verify their
-  effects.
+  positioning, brand voice, org structure, process docs), stage semantic
+  packages and drafts for a person to publish, maintain shared organization
+  meaning independently of products, or review typed semantic proposals and
+  verify their effects.
 metadata:
   documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/cursor/skills/loxtep-semantic-layer/SKILL.md
 ---
@@ -32,7 +32,26 @@ structure, and process documentation.
 - "Store **business strategy** for agents", "Define our **brand positioning**",
   "Document **organizational structure**"
 - "**Review vocabulary proposals**", "**infer definitions** for pending terms",
-  "**accept/reject agent proposals**" from connect detection
+  "**review agent proposals**" from connect detection (a person accepts them)
+
+## Published meaning contract
+
+Agents propose; people publish. Full contract:
+`docs/mcp/published-meaning-contract.md`.
+
+- **Reads** of concepts and terms carry `meaning_status` (`published`,
+  `retired`, or `unknown` when only a draft exists), `version`, `published_at`,
+  `cite_as` and `pending_drafts`. Cite meaning with `cite_as`, for example
+  "Active customer v4". Drafts are never returned. If `pending_drafts > 0`, say
+  "A change to this is in review." and keep using the published meaning.
+- **Writes** (`create_ontology_concept`, `update_ontology_concept`,
+  `create_term`, `create_semantic_proposal`) are saved as drafts. Published
+  meaning does not change. Give the person the `review_url` and stop.
+- **Publishing** (accept, approve, deploy, apply of meaning) is a person gesture
+  in Loxtep. Calling it returns `needs_person_review` with a `review_url`. Do
+  not retry it or look for another way around it.
+- **`tell_the_user`:** when a response includes `tell_the_user`, relay it to the
+  user in substance. Never present draft content as published.
 
 ## Prerequisites
 
@@ -59,9 +78,12 @@ promotion, or require a delivery workflow to define organization meaning.
    available, scope, evidence, intended effect, and affected consumers. Explain
    whether acceptance creates an artifact, applies one, or only records a
    decision. Inbox is a decision surface, not proof of artifact availability.
-5. **Verify availability:** read the resulting term/concept/shape or package
-   verification result. Report decision, artifact availability, and product
-   usage separately. Missing effects remain unfinished even after acceptance.
+   The agent stops here: save the draft, give the person the `review_url`, and
+   let them publish it in Loxtep.
+5. **Verify availability (after a person publishes):** read the resulting
+   term/concept/shape or package verification result. Report decision, artifact
+   availability, and product usage separately. Missing effects remain unfinished
+   even after acceptance.
 6. **Optional product adoption:** hand the verified artifact IDs to
    `define-data-product-shape` / `promote-data-product`; recheck the product's
    actual readiness. Shared meaning itself has no bronze/silver/gold lifecycle.
@@ -81,10 +103,11 @@ groups, not permission to bulk accept: definitions may conflict across sources.
 | `ontology_concept_mapping_proposal`           | Acceptance saves a shared concept, its reviewed property mappings, and class relationships. Read `get_ontology_concept` using the returned `concept_id`; inspect field mappings, review status and provenance. Product IDs are provenance; adoption is separate. Canonical targets require active packs. |
 | `product_shape` / `product_semantic_bindings` | Product definition work: follow `define-data-product-shape`, exact revision approval/application, and read definition status. Do not infer application from the generic decision label.                                                                                                                  |
 
-Inspect `materialized` in the accept response. `false` means decision-only;
-missing means unverified. Even `true` does not prove every consumer was updated
-or that a product is Ready. Never invent an apply operation or bypass a required
-human review to compensate for a missing effect.
+When a person has accepted a proposal, inspect `materialized` in the accept
+response. `false` means decision-only; missing means unverified. Even `true`
+does not prove every consumer was updated or that a product is Ready. Never
+invent an apply operation or bypass a required human review to compensate for a
+missing effect.
 
 ### Organization inference and review
 
@@ -99,18 +122,18 @@ distinct. Use `loxtep_meaning` with `_metadata.skill_name: loxtep-ontology`:
    completion. Policy may auto-accept eligible mappings.
 3. `list_inferred_ontology` with `needs_review: true`, optionally scoped to one
    product. Inspect `invalid` rows as well as `items`.
-4. `review_inferred_ontology` with `data_product_id` and `action`
-   accept/reject/edit. Edits supply the intended type or complete field
-   mappings, retaining property kinds and references. Read the returned review
-   state. Correct mappings projected from applied shapes through shape
-   alignment.
+4. Show the person what needs review and the review link. Accepting or editing
+   an inferred mapping (`review_inferred_ontology`) is a person gesture; an
+   agent call to accept returns `needs_person_review`. Read the review state
+   after the person acts.
 5. `cancel_ontology_inference_run` stops a run when requested. Finished items
    remain; inspect the returned state rather than promising rollback.
 
 Do not substitute product `request_semantic_inference` for an organization run.
 Graph-inferred mappings use `review_inferred_ontology`; SQL induction proposals
-use `accept_semantic_proposal`. Discover available schemas when working against
-an older deployed version. No mapping acceptance proves product readiness.
+use `accept_semantic_proposal`, which a person runs in Loxtep. Discover
+available schemas when working against an older deployed version. No mapping
+acceptance proves product readiness.
 
 ## Happy-path flow
 
@@ -130,24 +153,24 @@ an older deployed version. No mapping acceptance proves product readiness.
    `content_ref`.
 4. `update_canonical_knowledge` to modify existing knowledge bases.
 
-### Semantic package stage → review → approve (not deploy)
+### Semantic package stage → draft → person publishes
 
 1. Stage with `import_semantic_bundle` / `save_semantic_package` /
-   `import_external_semantic_package` (default is stage, not deploy).
+   `import_external_semantic_package` (default is stage, not deploy). Check the
+   result first (counts, what was left out, disagreements) and summarise it for
+   the person. Save the package only on their yes.
 2. Show the plain-language `summary` and `review_url` from the stage result to
    the user (works in every MCP host).
-3. Call **`loxtep_package_review`** with `operation: review_semantic_package`
-   (`package_id` + `revision`, or `approval_request_id`) so MCP Apps hosts can
-   render the in-chat card. Never skip this when status is `pending_approval`.
-4. Wait for human Approve/Reject (card buttons, `approve_semantic_package` /
-   `reject_semantic_package`, or the authenticated inbox `review_url`).
-5. **Do not deploy** until the user explicitly asks after approval. Deploy is
-   `deploy_semantic_package` — a separate step.
-6. After authorized deployment, call `verify_semantic_package` and inspect its
-   result. Approval alone is not deployment; deployment alone is not verified
-   availability. Surface failed checks and the next concrete repair.
+3. Optionally call **`loxtep_package_review`** with
+   `operation: review_semantic_package` (`package_id` + `revision`, or
+   `approval_request_id`) so MCP Apps hosts can render the in-chat card.
+4. **Stop.** Approving, rejecting and deploying a package happen in Loxtep, by a
+   person. Do not call `approve_semantic_package`, `reject_semantic_package` or
+   `deploy_semantic_package`; they return `needs_person_review`.
+5. After a person has published, call `verify_semantic_package` and inspect its
+   result. Surface failed checks and the next concrete repair.
 
-### Vocabulary agent proposals (connect → review → assert)
+### Vocabulary agent proposals (connect → person reviews → assert)
 
 Connect heuristics queue pending `vocabulary_term` proposals. Nothing is
 asserted until Accept. **Business-field confidence** (e.g. Medium ≈ 55%) is not
@@ -160,12 +183,14 @@ definition quality. Detection metadata (`canonical_key`, `data_type`,
    `infer_proposal_definitions` with up to 20 `semantic_proposal_ids`.
 3. Review drafts. `undefined_ids` means the model omitted that key (often thin
    name/type context) — do not treat as a hard API failure.
-4. Accept with `accept_semantic_proposal` only when a definition exists, or pass
-   `definition` on accept. Reject noise with `reject_semantic_proposal`.
-5. **Never accept** a `vocabulary_term` without a definition.
+4. Give the person the `review_url` (Inbox › Meaning) and which drafts still
+   lack a definition. A person accepts or rejects them in Loxtep. Do not call
+   `accept_semantic_proposal`; it returns `needs_person_review`.
+5. If a draft was rejected, `list_semantic_proposals` shows `rejected` and a
+   `reason`. Relay the reason and stop proposing it.
 
-SDK/CLI: `client.meaning.proposals` /
-`loxtep proposals list|infer-definitions|accept|reject`.
+SDK/CLI: `client.meaning.proposals` / `loxtep proposals list|infer-definitions`.
+Accepting and rejecting are person actions in Loxtep.
 
 ## Operations
 
@@ -179,12 +204,8 @@ SDK/CLI: `client.meaning.proposals` /
 | `loxtep_meaning`        | `list_canonical_knowledge`   | read       |
 | `loxtep_meaning`        | `update_canonical_knowledge` | write      |
 | `loxtep_meaning`        | `import_semantic_bundle`     | write      |
-| `loxtep_meaning`        | `approve_semantic_package`   | write      |
-| `loxtep_meaning`        | `reject_semantic_package`    | write      |
 | `loxtep_meaning`        | `list_semantic_proposals`    | read       |
 | `loxtep_meaning`        | `infer_proposal_definitions` | write      |
-| `loxtep_meaning`        | `accept_semantic_proposal`   | write      |
-| `loxtep_meaning`        | `reject_semantic_proposal`   | write      |
 | `loxtep_package_review` | `review_semantic_package`    | read       |
 
 ## MCP mapping
@@ -271,9 +292,8 @@ Do not pass both `id` and `content_ref` on get.
 ## Pitfalls
 
 - **Pending connect proposals** — Medium/High confidence is business-field score
-  only. Do not accept without `proposal_payload.definition` (or supply
-  `definition` on accept). Prefer Infer, then review, then Accept; Reject if the
-  field is not a real business term.
+  only. Flag drafts without `proposal_payload.definition` for the person. Prefer
+  Infer, then hand the review to a person; they accept or reject in Loxtep.
 - **Ontology/vocabulary management** (thesaurus terms, namespace mappings) is
   **`loxtep_meaning`** - same facade as proposal review. This skill covers
   query/completeness, canonical knowledge, packages, and vocabulary proposal
