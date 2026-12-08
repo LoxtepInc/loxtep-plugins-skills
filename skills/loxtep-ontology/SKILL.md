@@ -16,11 +16,11 @@ mappings** for the semantic layer.
 
 This work can start and finish independently of data product promotion. Follow
 `loxtep-semantic-layer`'s shared meaning journey: scope/evidence → reuse → draft
-→ typed review → verify availability → optional product adoption. Terms,
-concepts, relationships, and shapes are distinct artifacts; a product is a
-consumer, not a prerequisite. Return verified artifact IDs and unresolved
-questions. Do not equate an accepted proposal with a materialized mapping or
-apply bronze/silver/gold readiness to shared meaning.
+→ draft for a person to publish → verify availability → optional product
+adoption. Terms, concepts, relationships, and shapes are distinct artifacts; a
+product is a consumer, not a prerequisite. Return verified artifact IDs and
+unresolved questions. Do not equate an accepted proposal with a materialized
+mapping or apply bronze/silver/gold readiness to shared meaning.
 
 ## When to use
 
@@ -35,13 +35,14 @@ apply bronze/silver/gold readiness to shared meaning.
 Follow `loxtep-semantic-layer` for the full review journey. Hosted Meaning
 operations include `start_ontology_inference`, `get_ontology_inference_run`,
 `cancel_ontology_inference_run`, `list_inferred_ontology`, and
-`review_inferred_ontology`. These organization-inference controls are currently
-MCP-only; do not invent `client.meaning.*` SDK methods for them. Run IDs
-identify organization inference, not product mapping runs. A run may contain
-failed/skipped items or mappings auto-accepted under policy. Inspect actual
-effects before claiming completion. Accepted induction proposals return shared
-concept IDs and property mappings; use `get_ontology_concept` to verify them
-before optional product adoption.
+`review_inferred_ontology` (a person accepts or edits; an agent may only reject
+or read). These organization-inference controls are currently MCP-only; do not
+invent `client.meaning.*` SDK methods for them. Run IDs identify organization
+inference, not product mapping runs. A run may contain failed/skipped items or
+mappings auto-accepted under policy. Inspect actual effects before claiming
+completion. Accepted induction proposals return shared concept IDs and property
+mappings; use `get_ontology_concept` to verify them before optional product
+adoption.
 
 ## Minimal Ontology Principle (MOP)
 
@@ -131,6 +132,25 @@ field" gate without documenting semantics.
 **Operational rule:** whenever steward meaning differs from baseline, flag the
 field and create an override before pursuing Gold.
 
+## Published meaning contract
+
+Agents propose; people publish. Full contract:
+`docs/mcp/published-meaning-contract.md`.
+
+- **Reads** of concepts and terms carry `meaning_status` (`published`,
+  `retired`, or `unknown` when only a draft exists), `version`, `published_at`,
+  `cite_as` and `pending_drafts`. Cite meaning with `cite_as`, for example
+  "Active customer v4". Drafts are never returned. If `pending_drafts > 0`, say
+  "A change to this is in review." and keep using the published meaning.
+- **Writes** (`create_ontology_concept`, `update_ontology_concept`,
+  `create_term`, `create_semantic_proposal`) are saved as drafts. Published
+  meaning does not change. Give the person the `review_url` and stop.
+- **Publishing** (accept, approve, deploy, apply of meaning) is a person gesture
+  in Loxtep. Calling it returns `needs_person_review` with a `review_url`. Do
+  not retry it or look for another way around it.
+- **`tell_the_user`:** when a response includes `tell_the_user`, relay it to the
+  user in substance. Never present draft content as published.
+
 ## Prerequisites
 
 - MCP auth. Operations are **organization**-scoped.
@@ -138,6 +158,10 @@ field and create an override before pursuing Gold.
 ## Happy-path flows
 
 ### Flow — Enterprise override (Govern / manual)
+
+An agent cannot create an override directly (`create_enterprise_override`
+returns `needs_person_review`). Save the intended override as a draft with
+`create_semantic_proposal`, give the person the `review_url`, and stop.
 
 1. Confirm divergence is real (pack baseline is wrong for your org — not
    preference).
@@ -153,6 +177,10 @@ field and create an override before pursuing Gold.
 Requires **`admin:vocabulary`** (or org admin).
 
 ### Flow — Resolve semantic gap (convergence)
+
+`resolve_semantic_gap` is a person action. An agent names the gap and drafts the
+proposed definition with `create_semantic_proposal`; it does not resolve the
+gap.
 
 1. List open gap issues (UI **Open Gaps** tab, or agent-orchestration issues
    with `run_kind=semantic_gap_candidate`).
@@ -227,6 +255,10 @@ glossary term. These are fixture values from that test, not a live API response:
 
 ### Flow — Single term CRUD
 
+For an agent, `create_term` saves a draft (a person publishes it in Loxtep).
+`update_term` and `delete_term` return `needs_person_review`; draft the change
+with `create_semantic_proposal` instead.
+
 1. `create_term` with `canonical_key` and `aliases`. `scheme` is optional.
    Allowed schemes are `field`, `entity`, and `custom`. Omit `scheme` and
    MCP/API `create_term` defaults to `field` (a vocabulary key — not an ontology
@@ -240,6 +272,11 @@ glossary term. These are fixture values from that test, not a live API response:
    unlinked glossary term id returns 404 `Thesaurus term not found`.
 
 ### Flow — Ontology concept creation
+
+For an agent, `create_ontology_concept` and `update_ontology_concept` save
+drafts (a person publishes them in Loxtep). `create_ontology_relationship` and
+`delete_ontology_concept` return `needs_person_review`. Give the person the
+`review_url` and stop.
 
 1. `create_ontology_concept` with required `name`, `namespace`, and `node_type`
    (optional `description`, `uri`, `parent_concepts`). In the Meaning ontology

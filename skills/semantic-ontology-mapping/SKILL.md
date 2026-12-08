@@ -72,6 +72,25 @@ never mark deltas, coverage is vacuously 100% and the readiness check does not
 prove semantic documentation. **Always flag + override real divergences** before
 promotion.
 
+## Published meaning contract
+
+Agents propose; people publish. Full contract:
+`docs/mcp/published-meaning-contract.md`.
+
+- **Reads** of concepts and terms carry `meaning_status` (`published`,
+  `retired`, or `unknown` when only a draft exists), `version`, `published_at`,
+  `cite_as` and `pending_drafts`. Cite meaning with `cite_as`, for example
+  "Active customer v4". Drafts are never returned. If `pending_drafts > 0`, say
+  "A change to this is in review." and keep using the published meaning.
+- **Writes** (`create_ontology_concept`, `update_ontology_concept`,
+  `create_term`, `create_semantic_proposal`) are saved as drafts. Published
+  meaning does not change. Give the person the `review_url` and stop.
+- **Publishing** (accept, approve, deploy, apply of meaning) is a person gesture
+  in Loxtep. Calling it returns `needs_person_review` with a `review_url`. Do
+  not retry it or look for another way around it.
+- **`tell_the_user`:** when a response includes `tell_the_user`, relay it to the
+  user in substance. Never present draft content as published.
+
 ## Core Concepts
 
 ### Semantic Model Components
@@ -189,28 +208,28 @@ promotion.
 
 ## MCP mapping
 
-| `operation`                                       | Facade           | Scope        | Notes                                                         |
-| ------------------------------------------------- | ---------------- | ------------ | ------------------------------------------------------------- |
-| `create_term`                                     | `loxtep_meaning` | organization | Canonical term + aliases                                      |
-| `sync_vocabulary`                                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                          |
-| `resolve_canonical_key`                           | `loxtep_meaning` | organization | Alias → canonical resolution                                  |
-| `create_schema` / `apply_schema` / `patch_schema` | `loxtep_define`  | organization | Domain **shapes** (not DP schemas)                            |
-| `create_ontology_concept`                         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                  |
-| `create_ontology_relationship`                    | `loxtep_meaning` | organization | Edge between entity types                                     |
-| `get_ontology_relationships`                      | `loxtep_meaning` | organization | Query graph edges                                             |
-| `update_ontology_concept`                         | `loxtep_meaning` | organization | Modify concept definition                                     |
-| `delete_ontology_concept`                         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                       |
-| `register_namespace_mapping`                      | `loxtep_meaning` | organization | Cross-system prefix mapping                                   |
-| `list_namespace_mappings`                         | `loxtep_meaning` | organization | View registered namespaces                                    |
-| `create_enterprise_override`                      | `loxtep_meaning` | organization | Delta when pack baseline wrong                                |
-| `list_enterprise_overrides`                       | `loxtep_meaning` | organization | Audit active/proposed overrides                               |
-| `resolve_semantic_gap`                            | `loxtep_meaning` | organization | Close gap issue + create override                             |
-| `request_semantic_inference`                      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key`   |
-| `get_semantic_inference`                          | `loxtep_meaning` | organization | Read the hosted inference snapshot                            |
-| `promote_semantic_inference`                      | `loxtep_meaning` | organization | `accept` or `dismiss` a completed run                         |
-| `apply_glossary_bindings`                         | `loxtep_meaning` | organization | Apply accepted glossary bindings. Does not write `schema.key` |
-| `discover_ontology_relationships`                 | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                       |
-| `accept_ontology_relationships`                   | `loxtep_meaning` | organization | Persist accepted edges                                        |
+| `operation`                                       | Facade           | Scope        | Notes                                                       |
+| ------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------- |
+| `create_term`                                     | `loxtep_meaning` | organization | Canonical term + aliases                                    |
+| `sync_vocabulary`                                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                        |
+| `resolve_canonical_key`                           | `loxtep_meaning` | organization | Alias → canonical resolution                                |
+| `create_schema` / `apply_schema` / `patch_schema` | `loxtep_define`  | organization | Domain **shapes** (not DP schemas)                          |
+| `create_ontology_concept`                         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                |
+| `create_ontology_relationship`                    | `loxtep_meaning` | organization | Edge between entity types                                   |
+| `get_ontology_relationships`                      | `loxtep_meaning` | organization | Query graph edges                                           |
+| `update_ontology_concept`                         | `loxtep_meaning` | organization | Modify concept definition                                   |
+| `delete_ontology_concept`                         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                     |
+| `register_namespace_mapping`                      | `loxtep_meaning` | organization | Cross-system prefix mapping                                 |
+| `list_namespace_mappings`                         | `loxtep_meaning` | organization | View registered namespaces                                  |
+| `create_enterprise_override`                      | `loxtep_meaning` | organization | Delta when pack baseline wrong                              |
+| `list_enterprise_overrides`                       | `loxtep_meaning` | organization | Audit active/proposed overrides                             |
+| `resolve_semantic_gap`                            | `loxtep_meaning` | organization | Close gap issue + create override                           |
+| `request_semantic_inference`                      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key` |
+| `get_semantic_inference`                          | `loxtep_meaning` | organization | Read the hosted inference snapshot                          |
+| `promote_semantic_inference`                      | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
+| `apply_glossary_bindings`                         | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
+| `discover_ontology_relationships`                 | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                     |
+| `accept_ontology_relationships`                   | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
 
 `apply_glossary_bindings` uses `target_identifiers[0]` on
 `metadata.semantic_mapping.entries` where `target_kind` is `glossary_term` and

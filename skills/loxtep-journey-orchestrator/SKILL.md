@@ -126,6 +126,9 @@ channel and `loxtep-integration-verification`.
 
 ## Products ↔ Meaning
 
+Publishing shared meaning is a person gesture in Loxtep. See **Published meaning
+contract** below.
+
 **Goal:** The data product has approved definitions, relationships, and quality
 rules, and is published as trusted.
 
@@ -136,8 +139,9 @@ rules, and is published as trusted.
    `define-data-product-shape`. Inspect `list_pending` for any associated
    workflow gate, but do not substitute its resolution for definition approval.
 3. Apply the approved definition revision and read definition status. Shared
-   semantic packages use their own stage/review/approve/deploy/verify path; do
-   not require a package for every direct vocabulary or shape edit.
+   semantic packages are staged as drafts and published by a person in Loxtep
+   (the agent never approves or deploys them); do not require a package for
+   every direct vocabulary or shape edit.
 4. Infer and review relationships between entities
 5. Generate and review quality rules, then add one `quality-rules/{id}.json`
    evaluation node for the product to its producing workflow using
@@ -270,3 +274,22 @@ tenants read via `query_context` / federated `get_procedure`.
 
 **Master graph:**
 `platform-backend/graph/platform-pko/loxtep-data-to-ai-ready.jsonld`
+
+## Published meaning contract
+
+Agents propose; people publish. Full contract:
+`docs/mcp/published-meaning-contract.md`.
+
+- **Reads** of concepts and terms carry `meaning_status` (`published`,
+  `retired`, or `unknown` when only a draft exists), `version`, `published_at`,
+  `cite_as` and `pending_drafts`. Cite meaning with `cite_as`, for example
+  "Active customer v4". Drafts are never returned. If `pending_drafts > 0`, say
+  "A change to this is in review." and keep using the published meaning.
+- **Writes** (`create_ontology_concept`, `update_ontology_concept`,
+  `create_term`, `create_semantic_proposal`) are saved as drafts. Published
+  meaning does not change. Give the person the `review_url` and stop.
+- **Publishing** (accept, approve, deploy, apply of meaning) is a person gesture
+  in Loxtep. Calling it returns `needs_person_review` with a `review_url`. Do
+  not retry it or look for another way around it.
+- **`tell_the_user`:** when a response includes `tell_the_user`, relay it to the
+  user in substance. Never present draft content as published.
