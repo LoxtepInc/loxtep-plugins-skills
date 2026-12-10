@@ -400,7 +400,7 @@ key parameters.
 | `translate_sparql` | organization | — | — |
 | `graph_traversal` | organization | — | — |
 
-### `loxtep_observe` — Observe — monitor trust, health, lineage, and runtime. Quality scores, catalog evidence/lineage/governance flags, compounding metrics, live queue inspection (get_queue_info, read_queue_events, replay_events, trigger_bot, get_node_checkpoint, set_node_checkpoint, list_runtime_queues, list_observe_bots, get_stream_config), runtime-queue catalog reconcile (reconcile_runtime_queues — dry_run first), Iceberg table health/enable/rebuild (get_iceberg_health, enable_iceberg_table — storage identity is schema.key or is_primary_key, omitted backfill_from skips history; rebuild_iceberg_table — confirm required; dry_run first), Iceberg event history (set_iceberg_history — append-only <name>.history table; turning off needs confirm), Iceberg indexes (set_iceberg_indexes — column stats, bloom columns, row embeddings for semantic_search) and upstream event traces over history (trace_iceberg_event), policy-respecting checksum comparison for restricted-field Iceberg fidelity (create_data_comparison, request_data_comparison_run, get_data_comparison_run, list_data_comparison_findings — managed sides and optional reference_digests for external MongoDB/PostgreSQL snapshots; digests only; never returns compare-field values), and deployment status (list_deployments, get_deployment).
+### `loxtep_observe` — Observe — monitor trust, health, lineage, and runtime. Quality scores, catalog evidence/lineage/governance flags, compounding metrics, live queue inspection (get_queue_info, read_queue_events, replay_events, trigger_bot, save_bot (paused true/false), get_node_checkpoint, set_node_checkpoint, list_runtime_queues, list_observe_bots, get_stream_config), runtime-queue catalog reconcile (reconcile_runtime_queues — dry_run first), Iceberg table health/enable/rebuild (get_iceberg_health, enable_iceberg_table — storage identity is schema.key or is_primary_key, omitted backfill_from skips history; rebuild_iceberg_table — confirm required; dry_run first), Iceberg event history (set_iceberg_history — append-only <name>.history table; turning off needs confirm), Iceberg indexes (set_iceberg_indexes — column stats, bloom columns, row embeddings for semantic_search) and upstream event traces over history (trace_iceberg_event), policy-respecting checksum comparison for restricted-field Iceberg fidelity (create_data_comparison, request_data_comparison_run, get_data_comparison_run, list_data_comparison_findings — managed sides and optional reference_digests for external MongoDB/PostgreSQL snapshots; create_data_comparison takes an optional instance_id to scope the worker warehouse catalog to one runtime instance such as Stage; digests only; never returns compare-field values), and deployment status (list_deployments, get_deployment).
 | Operation | Scope | Required | Optional |
 | --- | --- | --- | --- |
 | `get_quality_score` | organization | — | — |
@@ -414,6 +414,7 @@ key parameters.
 | `trigger_bot` | organization | — | — |
 | `get_node_checkpoint` | organization | — | — |
 | `set_node_checkpoint` | organization | — | — |
+| `save_bot` | organization | — | — |
 | `list_runtime_queues` | organization | — | — |
 | `list_observe_bots` | organization | — | — |
 | `get_stream_config` | organization | — | — |

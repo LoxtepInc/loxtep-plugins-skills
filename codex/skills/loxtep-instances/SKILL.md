@@ -41,10 +41,15 @@ metadata:
 There is no MCP operation to detach an instance or to delete an instance. Do not
 invent one. Stop managing uses the REST call in
 [Stop managing an instance](#stop-managing-an-instance). A customer org member,
-including an org admin with `instances:delete`, does not see **Delete** on
-`/org/instances`. `DELETE /organizations/instances/{instance_id}` returns
-**403** for that caller. Only a platform-organization `super_admin` or
-`support_agent` deletes an instance, from Platform Admin.
+including an org admin with `instances:delete`, does not see **Stop managing**
+or **Delete** on `/org/instances`.
+`POST /organizations/instances/{instance_id}/detach` returns **403**
+`You can't stop managing this instance.` (`error.details.code`
+`platform_staff_required`). `DELETE /organizations/instances/{instance_id}`
+returns **403** `You cannot delete this instance.` (`error.details.code`
+`instance_delete_forbidden`). `instances:delete` does not authorize either call.
+Only a platform-organization `super_admin` or `support_agent` stops managing or
+deletes an instance, from Platform Admin.
 
 ### Paid provisioning — Stripe Checkout
 
@@ -58,11 +63,18 @@ including an org admin with `instances:delete`, does not see **Delete** on
 
 `list_instances` can return `status` `detached`.
 
-**Stop managing** calls `POST /organizations/instances/{instance_id}/detach`
-(permission `instances:delete`). `bots` is `leave` (default) or `pause`. When
-the instance is self-hosted, or `observe_api` holds a customer role ARN (a value
-that is not `ObserveProxyRole`), the body also needs `cross_account_access`:
-`meter` or `none`. Omitting it returns **400**
+**Stop managing** calls `POST /organizations/instances/{instance_id}/detach`.
+Only an active platform-organization `super_admin` or `support_agent` can call
+it. `instances:delete` does not authorize detach. Anyone else receives **403**
+`You can't stop managing this instance.` (`error.details.code`
+`platform_staff_required`). A failed staff lookup returns **500**
+`Could not verify who can stop managing this instance.` (`error.details.code`
+`platform_staff_lookup_failed`). `bots` is `leave` (default) or `pause`.
+Platform Admin's Stop managing control sends only that `bots` field. It does not
+send `cross_account_access`. When the instance is self-hosted, or `observe_api`
+holds a customer role ARN (a value that is not `ObserveProxyRole`), the body
+also needs `cross_account_access`: `meter` or `none`. Omitting it returns
+**400**
 `Choose cross_account_access meter or none before detaching this instance.`
 `meter` keeps `meter_role_arn` and `cross_account_role_arn` and removes
 `bus_lifecycle_role_arn` and `workflow_deploy_role_arn`. `none` removes all
@@ -393,96 +405,80 @@ A dedicated instance with no `code_bucket` fails these calls with HTTP 500
 organization has more than one live dedicated instance returns HTTP 409
 (`ambiguous_instance`) and does not insert the project.
 
-Studio chrome has two pins (#5174). The **editing pin** opens this workspace
-(reads, saves, graph, reindex, Pull, and Restore). Products uses that pin.
-Deploy and Observe use the **deploy pin** only. Connect and Observe use the
-deploy pin. Switching one pin does not change the other. When both are set and
-they differ, `studio-pin-banner` reads
-`You are editing on <editing name>. Deploys and Observe use <deploy name>.` A
-missing deploy pin refuses deploy and Observe. The banner is
-`Select a deploy instance to deploy and observe this project.` A missing editing
-pin refuses workspace opens and is not replaced by the deploy instance. The
-banner is `Select an instance to open this project.` The first visit with no
-stored deploy pin seeds the deploy pin equal to the editing pin. After that,
-each pin stays where it was set. A stored deploy id that is no longer in the
-organization is missing and is not replaced by the editing pin. The editing pin
-and the deploy pin are independent targets. The server-side deployment-row pin
-resolves the workspace bucket. The Studio deploy pin is the deploy and Observe
-target. Banner text is in **`loxtep-deployments`**, Studio pins.
+Studio has one instance selector. The selected instance is where you edit,
+deploy and observe. Each instance holds its own copy of a project's workspace.
+With no instance selected, deploy and Observe are refused. The banner is
+`Select an instance to deploy and observe.` See **`loxtep-deployments`**, Studio
+instance selector.
 
 Studio workspace calls (entities GET, workspace PUT, single-entity
 GET/PUT/DELETE, workflow graph GET/PUT) and reindex POST accept optional
-`instance_id` (query; reindex also JSON body). Studio sends the editing pin.
-That pin is not the deploy pin. An explicit id must match the project's unique
-deployment-row pin or stored `projects.instance_id` when either is set (HTTP 409
-`instance_id_mismatch` on conflict). Workspace handlers do not silently open
-another instance bucket or the platform bucket. Reindex POST runs the full
-workspace instance selection (pin or binding, then live dedicated instances)
-before enqueue and does not open S3. A conflict is HTTP 409
-`instance_id_mismatch` and nothing is enqueued. An explicit id that is not a
-live instance of the organization is HTTP 404 `target_instance_missing` and
-nothing is enqueued. An omitted id on an unbound project with two or more live
-dedicated instances is HTTP 409 `ambiguous_instance` and nothing is enqueued. On
-success the event includes the resolved dedicated `instance_id`, including when
-the caller omitted it. When `instance_id` is omitted on a workspace open, a
-deployment pin of exactly one live dedicated instance selects the bucket, and
-otherwise the stored `projects.instance_id`. With neither, that open is HTTP 409
-`ambiguous_instance`. `POST /workflows/deployments` does not use that pin or the
-stored id: an omitted `instance_id` is one dedicated instance, or one active
-instance when none are dedicated, and several targets return HTTP 409
-`ambiguous_instance` before the workspace opens. Hosted MCP `reindex_workspace`
-accepts optional `instance_id` and passes it to the same resolve (recommended
-for multi-instance orgs; omit only when unambiguous — fail-closed
-`ambiguous_instance`). CLI `push` reindex and SDK `projects.reindex` still POST
-without `instance_id`. An omitted id does not select the oldest instance. An
-explicit instance that is not a live instance of the organization is HTTP 404
-(`target_instance_missing`) on workspace open. See **`loxtep-deployments`**,
-Dedicated instance code bucket, for the messages and the `code_bucket` fix
-(upgrade or `force_runtimes_redeploy`).
+`instance_id` (query; reindex also JSON body). Studio sends the selected
+instance. Any live instance of the organization may be named; it opens that
+instance's copy. Current selection does not return HTTP 409
+`instance_id_mismatch` for a different live instance. The domain code stays
+mapped if a bucket error carries it. Workspace handlers do not silently open
+another instance bucket or the platform bucket. Reindex POST runs the same
+selection before enqueue and does not open S3. An explicit id that is not a live
+instance of the organization is HTTP 404 `target_instance_missing` and nothing
+is enqueued. When `instance_id` is omitted, the selection is the one live
+dedicated instance with a deployment row, then stored `projects.instance_id`,
+then the oldest live dedicated instance (earliest `created_at`; a missing date
+sorts last; ties use `instance_id`). That is workspace resolution, not deploy
+targeting, and it does not return HTTP 409 `ambiguous_instance`. On success the
+event includes the resolved dedicated `instance_id`, including when the caller
+omitted it. A stored `projects.instance_id` that is no longer live is HTTP 404
+`target_instance_missing` and nothing is enqueued. `POST /workflows/deployments`
+does not use that selection: an omitted `instance_id` is one dedicated instance,
+or one active instance when none are dedicated, and several targets return HTTP
+409 `ambiguous_instance` before the workspace opens. See
+**`loxtep-deployments`**, Dedicated instance code bucket, for the messages and
+the `code_bucket` fix (upgrade or `force_runtimes_redeploy`).
 
-In Studio, a workspace open uses only the editing pin's `code_bucket`. It does
+In Studio, a workspace open uses the selected instance's `code_bucket`. It does
 not copy the project prefix from the platform bucket. When
 `.loxtep/project.json` is missing on that bucket, readers fail closed with HTTP
 409 `project_metadata_unavailable`, including when the platform bucket still has
 the file. Materialize with pull from git / Studio on that instance. Pull and
-restore must send that instance's `instance_id`. Studio Pull requires the
-editing pin and never omits `instance_id`. Pull `PostInputSchema` requires
-`instance_id` (UUID). A missing, blank, or non-UUID `instance_id` is HTTP 400
-from validation. CLI/SDK Pull require `instance_id` (fail closed;
-loxtep-sdk#125). MCP `restore_version` requires `version_id` and `instance_id`
-(UUID of the target instance). It forwards both to Pull (`commit_sha` +
-`instance_id`) and restores into that instance's workspace bucket. A missing,
-blank, or non-UUID `instance_id` fails validation. Export and unbound clone
-return that 409 when the opened dedicated bucket lacks the file. Calls that omit
-`instance_id` on export, unbound clone, GitHub push, CLI `loxtep push`, and SDK
-`projects.reindex` open the resolved instance bucket and do not copy from the
-platform bucket. `POST /workflows/projects/{project_id}/workflow-bundle` accepts
-an optional `instance_id` query (since #5465) and saves into that instance's
-workspace with the same organization, live-instance, and dedicated-bucket
-checks; a refused selection writes nothing. Hosted MCP `save_workflow_bundle`
-accepts optional `instance_id` (UUID). Precedence: explicit argument, then
-session `instance_id`, then that same project resolve. Invalid, ambiguous, or
-conflicting targets fail the call and write nothing, including on `dry_run` (no
-fallback to the platform bucket). tools/call maps `target_instance_missing` to
-HTTP 404 `tool_failed` with `error.details.error_class` `not_found`, and
-`ambiguous_instance` / `instance_id_mismatch` to HTTP 400 `tool_failed` with
-`error.details.error_class` `validation` (from code, not a live API call).
-Wrapper `error.details.code` stays `tool_failed`; the domain code is not copied.
-Hosted MCP `reindex_workspace` accepts optional `instance_id` and, when omitted,
-uses that same resolve. Reindex POST runs that full selection before enqueue,
-then returns `{ project_id, enqueued, correlation_id }` with the resolved
-dedicated `instance_id` on the event. An explicit non-live id is HTTP 404
-`target_instance_missing` and nothing is enqueued. An omitted id on an unbound
-project with two or more live dedicated instances is HTTP 409
-`ambiguous_instance` and nothing is enqueued. Hosted MCP `reindex_workspace`
-uses the same resolve in `requestWorkspaceReindex` and fails the tool call
-before enqueue on that omitted-id case (HTTP 400 `tool_failed`,
-`error.details.error_class` `validation`). A stored `projects.instance_id` that
-is no longer live is HTTP 404 `tool_failed` with `error.details.error_class`
-`not_found`. `error.details.code` stays `tool_failed`; the domain code is not
-copied. CLI `loxtep push` reindex and SDK `projects.reindex` POST `{}` and
-receive the 409 from the POST. The indexer bot opens the bucket named by
-`instance_id` on the event and does not copy from the platform bucket. A missing
+restore must send that instance's `instance_id`. With no instance selected,
+Studio Pull throws `Select an instance to deploy and observe.` and does not POST
+(`postGithubPull` in `platform-frontend/src/helpers/api/projects.ts`). Restore
+calls that same pull. Pull `PostInputSchema` requires `instance_id` (UUID). A
+missing, blank, or non-UUID `instance_id` is HTTP 400 from validation. CLI/SDK
+Pull require `instance_id` (fail closed; loxtep-sdk#125). MCP `restore_version`
+requires `version_id` and `instance_id` (UUID of the target instance). It
+forwards both to Pull (`commit_sha` + `instance_id`) and restores into that
+instance's workspace bucket. A missing, blank, or non-UUID `instance_id` fails
+validation. Export and unbound clone return that 409 when the opened dedicated
+bucket lacks the file. Calls that omit `instance_id` on export, unbound clone,
+GitHub push, CLI `loxtep push`, and SDK `projects.reindex` open the resolved
+instance bucket and do not copy from the platform bucket.
+`POST /workflows/projects/{project_id}/workflow-bundle` accepts an optional
+`instance_id` query (since #5465) and saves into that instance's workspace with
+the same organization, live-instance, and dedicated-bucket checks; a refused
+selection writes nothing. Hosted MCP `save_workflow_bundle` accepts optional
+`instance_id` (UUID). Precedence: explicit argument, then session `instance_id`,
+then that same project resolve (deployment row, stored id, oldest). A non-live
+target fails the call and writes nothing, including on `dry_run` (no fallback to
+the platform bucket). tools/call maps `target_instance_missing` to HTTP 404
+`tool_failed` with `error.details.error_class` `not_found`. If a bucket error
+carried `ambiguous_instance` or `instance_id_mismatch`, the map is HTTP 400
+`tool_failed` with `error.details.error_class` `validation` (from code, not a
+live API call). Current selection does not raise `instance_id_mismatch` for a
+different live instance. Wrapper `error.details.code` stays `tool_failed`; the
+domain code is not copied. Hosted MCP `reindex_workspace` accepts optional
+`instance_id` and, when omitted, uses that same resolve. It does not fail closed
+with `ambiguous_instance`. Reindex POST runs that selection before enqueue, then
+returns `{ project_id, enqueued, correlation_id }` with the resolved dedicated
+`instance_id` on the event. An explicit non-live id is HTTP 404
+`target_instance_missing` and nothing is enqueued. A stored
+`projects.instance_id` that is no longer live is HTTP 404 `tool_failed` with
+`error.details.error_class` `not_found`. `error.details.code` stays
+`tool_failed`; the domain code is not copied. CLI `loxtep push` reindex and SDK
+`projects.reindex` POST `{}` and use that same omit selection. They do not
+receive HTTP 409 `ambiguous_instance` from the POST. These calls were not sent
+(unverified). The indexer bot opens the bucket named by `instance_id` on the
+event and does not copy from the platform bucket. A missing
 `.loxtep/project.json` there is `RuntimeError` `Indexing failed` with the
 reader's message. `POST /workflows/deployments` passes the resolved target id
 into the same open and reads that bucket only, including when the body omitted

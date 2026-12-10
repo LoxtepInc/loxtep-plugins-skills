@@ -31,12 +31,10 @@ happened at the system level.
 - Knowledge of the instance **namespace** — ask the user, or derive from CLI
   `loxtep instances stream-config` / REST stream-config / SDK
   `client.workspace.instances.get_stream_config`, not from MCP `list_instances`
-- In Studio, Observe follows the **deploy pin**, not the editing pin. Pass that
-  deploy-pin `instance_id` on Observe calls. Switching the editing pin does not
-  retarget Observe, and a missing deploy pin is refused rather than replaced by
-  the editing workspace. When the pins differ, `studio-pin-banner` reads
-  `You are editing on <editing name>. Deploys and Observe use <deploy name>.`
-  See **`loxtep-deployments`**, Studio pins.
+- In Studio, Observe uses the selected instance. Pass that instance's
+  `instance_id` on Observe calls. With no instance selected, deploy and Observe
+  are refused. The banner is `Select an instance to deploy and observe.` See
+  **`loxtep-deployments`**, Studio instance selector.
 
 ## Queue naming conventions
 
@@ -377,7 +375,8 @@ A queue reader returns `kind: rstreams` and `position`, a map of each configured
 queue to its current EID, or `null` before the first read.
 
 Saving a position is `set_node_checkpoint` in **`data-workflows`**. The node
-must be paused and idle, and the save requires `confirm: true`. See
+must be paused and idle, and the save requires `confirm: true`. Pause and
+unpause with `save_bot` (`paused: true|false`). See
 [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
 
 Example call shape (unverified):

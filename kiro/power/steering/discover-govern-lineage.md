@@ -182,11 +182,16 @@ A completeness score, an approval, or Ready does not mean the product is fresh,
 complete, or queryable. `sql_declared` is true only when the product declares
 SQL. Do not offer SQL because the product exists.
 
+Example shape, not a live capture. `query` is required. `domain_id` is an
+optional UUID. `tags` is an optional array of strings.
+
 ```json
 {
   "tool": "loxtep_query",
   "operation": "search_catalog",
-  "query": "Which accounts have a recorded failed-charge timestamp?"
+  "query": "Which accounts have a recorded failed-charge timestamp?",
+  "domain_id": "<domain-uuid>",
+  "tags": ["<tag>"]
 }
 ```
 

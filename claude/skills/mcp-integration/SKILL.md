@@ -80,11 +80,17 @@ operations may accept optional `domain_id`. Orient first with `loxtep_session` �
 `bind_workspace` (both `project_id` and `instance_id`) or headers
 `X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id`. Omitted pins inherit that
 bind. An explicit argument overrides it. A partial pin, a disagreement with the
-stored session, a foreign organization, or an instance other than the project's
-instance fails the call. Read MCP resource
-`loxtep://workspace_context?project_id=…&instance_id=…` for a design-time
-inventory. Reading it does not set the bind. Hosted MCP does not read
-`.loxtep/project.json` to choose a project or instance.
+stored session, or another organization's project or instance fails the call.
+Any instance in the organization that is not deleted may be bound. Each instance
+holds its own copy of the project workspace. A project in another organization
+is HTTP 403 `project_forbidden`
+(`Project is not in the authenticated organization`). An instance in another
+organization is HTTP 403 `instance_forbidden`
+(`Instance is not in the authenticated organization`). A missing project is HTTP
+404 `project_not_found`. A missing instance is HTTP 404 `instance_not_found`.
+Read MCP resource `loxtep://workspace_context?project_id=…&instance_id=…` for a
+design-time inventory. Reading it does not set the bind. Hosted MCP does not
+read `.loxtep/project.json` to choose a project or instance.
 
 **Scope vocabulary:** MCP `scope: global` means catalog tools (e.g.
 `list_connector_types`). ADR “global” means the org control plane. Runtime
