@@ -28,9 +28,10 @@ environment, target, affected scope and requested outcome before mutation.
   `native-source-checkpoint:backfill:<connection_id>`. An intentional MongoDB
   CDC resume-token change, or a queue-reader checkpoint rewind, is
   `loxtep_observe` `set_node_checkpoint`, handed to **`data-workflows`**. Pause
-  the node and wait until it is idle. Pass `expected_revision` for MongoDB or
-  `expected_checkpoint` for one queue, and `confirm: true`. The node stays
-  paused. Do not invent a resume token. Read the current position with
+  the node (`save_bot` with `paused: true`) and wait until it is idle; unpause
+  with `save_bot` `paused: false` after the save. Pass `expected_revision` for
+  MongoDB or `expected_checkpoint` for one queue, and `confirm: true`. The node
+  stays paused. Do not invent a resume token. Read the current position with
   `get_node_checkpoint` (**`loxtep-queue-tracing`**). See
   [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
 - **Repair Iceberg:** inspect the exact product's catalog key, writer binding,

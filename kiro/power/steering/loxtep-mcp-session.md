@@ -52,11 +52,18 @@ without relying on any private repo or source tree.
    headers `X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id` on a call that also
    sends `Mcp-Session-Id`. Later calls omit those arguments and inherit the pin.
    An explicit argument overrides the pin for that call. A partial pin, a header
-   that disagrees with the stored session, another organization's project or
-   instance, or an instance other than the project's instance fails the call.
-   Read `loxtep://workspace_context?project_id=…&instance_id=…` for a
-   design-time inventory. Reading that resource does not set the pin. Hosted MCP
-   does not read `.loxtep/project.json` to choose a project or instance.
+   that disagrees with the stored session, or another organization's project or
+   instance fails the call. Any instance in the organization that is not deleted
+   may be bound. Each instance holds its own copy of the project workspace. A
+   project in another organization is HTTP 403 `project_forbidden`
+   (`Project is not in the authenticated organization`). An instance in another
+   organization is HTTP 403 `instance_forbidden`
+   (`Instance is not in the authenticated organization`). A missing project is
+   HTTP 404 `project_not_found`. A missing instance is HTTP 404
+   `instance_not_found`. Read
+   `loxtep://workspace_context?project_id=…&instance_id=…` for a design-time
+   inventory. Reading that resource does not set the pin. Hosted MCP does not
+   read `.loxtep/project.json` to choose a project or instance.
 6. Open your MCP client’s **ListTools** (or schema) for **`loxtep_*`** tools —
    parameter names and descriptions live there; there is no separate “capability
    discovery” MCP operation beyond `platform_health_check` for env sanity.

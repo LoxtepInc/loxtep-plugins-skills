@@ -113,10 +113,9 @@ only. See ADR 0013 §5 / #4876.
 Per-instance **source** policy (CDC, collection filters, and other
 non-credential fields) is `configuration.source_settings`, not `bindings[]`.
 Exact `instance_id` wins over `environment_key`. Entries cannot override
-`custom_settings`, credentials, TLS CA, execution, or checkpoints. MongoDB
-`cdc` in a source-settings entry is a top-level `configuration` field.
-Deploying a consuming definition requires a platform release that includes the
-resolver. See
+`custom_settings`, credentials, TLS CA, execution, or checkpoints. MongoDB `cdc`
+in a source-settings entry is a top-level `configuration` field. Deploying a
+consuming definition requires a platform release that includes the resolver. See
 [`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
 
 **Data-product runtime slots** declare expected queues/bots/storage per env as
@@ -1160,6 +1159,7 @@ Notes:
 | 10   | List/get deployments                        | `loxtep_observe`   | `list_deployments`, `get_deployment`                                                                                                                                                                                              | **organization**                                | `deployment_id`, optional filters                                                                                                        |
 | 11   | Runtime mapping                             | `loxtep_build`     | `get_runtime_mapping`                                                                                                                                                                                                             | **project**                                     | `workflow_id`, `project_id`                                                                                                              |
 | 12   | Save a node source checkpoint               | `loxtep_observe`   | `set_node_checkpoint`                                                                                                                                                                                                             | **organization**                                | `instance_id`, `bot_id`, `confirm: true`, MongoDB `expected_revision` + `position`, or one queue `position` + `expected_checkpoint`      |
+| 12b  | Pause / unpause a bot (save `paused`)       | `loxtep_observe`   | `save_bot`                                                                                                                                                                                                                        | **organization**                                | `instance_id`, `bot_id`, `paused` (`instances:update`)                                                                                   |
 
 ## `set_node_checkpoint`
 
@@ -1169,7 +1169,17 @@ Change a node's source position only after the user authorizes that change. Call
 invocation has finished. Read the current position first with
 `get_node_checkpoint` (**`loxtep-queue-tracing`**). The server checks that the
 node is paused and idle inside the write. The node stays paused. The save does
-not resume it.
+not resume it. A running bot fails with `error.details.error_code`
+`node_not_idle`.
+
+Pause or unpause a bot by saving it, the same call Studio makes:
+`loxtep_observe` `save_bot` with `instance_id`, `bot_id` and `paused` (`true`
+pauses, `false` unpauses), or CLI
+`loxtep observe save-bot <bot-id> --paused true|false --instance <uuid>`. Both
+send exactly `{ "id": "<bot id>", "paused": true|false }` to
+`POST /app/observe/cron/save` and need `instances:update`. Do not use
+`update_custom_bot` or `loxtep bots update --paused`; they manage BYOL custom
+Lambdas only.
 
 MongoDB CDC capture requires `expected_revision` from that read, `confirm: true`
 (boolean), and `position`. Database scope takes the resume-token object.
@@ -1478,17 +1488,18 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `tool_failed`. Forwarded `details.code` is `target_instance_missing`.
 - **Opening an existing workspace / `reindex_workspace`** — hosted MCP
   `reindex_workspace` accepts optional `instance_id` and passes it to the same
-  resolve as Studio / POST reindex. `get_workflow_graph` and
-  `patch_workflow_graph` do not take `instance_id`. Studio sends the selected
-  instance on workspace HTTP calls, the same instance it deploys to and
-  observes. On an unbound project in an org with two or more live dedicated
-  instances, an omitted `instance_id` uses the oldest live dedicated instance. A
-  stored `projects.instance_id` that is no longer live is HTTP 404 `tool_failed`
-  with `error.details.error_class` `not_found`. `get_workflow_graph` /
-  `patch_workflow_graph` use the platform bucket via CustomerWorkspaceService,
-  not `openProjectWorkspaceStorage`. CLI `push` reindex and SDK
-  `projects.reindex` POST reindex with no `instance_id` and get the same
-  default.
+  resolve as Studio / POST reindex. `get_workflow_graph` takes optional
+  `instance_id` and opens that workspace through `openProjectWorkspaceStorage`
+  (`GetWorkflowGraphTool` in `platform-backend/ai/lib/tools/workflows.ts`).
+  `patch_workflow_graph` does not take `instance_id`. It calls
+  `CustomerWorkspaceService.patchWorkflowGraph` on the service the tool already
+  holds. Studio sends the selected instance on workspace HTTP calls, the same
+  instance it deploys to and observes. On an unbound project in an org with two
+  or more live dedicated instances, an omitted `instance_id` uses the oldest
+  live dedicated instance. A stored `projects.instance_id` that is no longer
+  live is HTTP 404 `tool_failed` with `error.details.error_class` `not_found`.
+  CLI `push` reindex and SDK `projects.reindex` POST reindex with no
+  `instance_id` and get the same default.
 - **`save_workflow_bundle` instance selection** — hosted MCP accepts optional
   `instance_id` (UUID). Precedence: explicit argument, then session
   `instance_id`, then the canonical project resolve (the one live dedicated
