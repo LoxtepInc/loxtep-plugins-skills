@@ -118,6 +118,8 @@ grants.
 2. **403 permission denied** — not auth; check `get_current_user` →
    `permissions`.
 3. **429 session limit** — close another org session in the Loxtep UI.
+4. **Product bug, improvement, or other feedback** — submit it with
+   **`report-product-issue`**.
 
 ## Skill attribution (required)
 

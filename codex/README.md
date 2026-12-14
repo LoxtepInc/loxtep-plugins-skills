@@ -129,7 +129,7 @@ Optionally add project norms to `AGENTS.md` — see
 `loxtep_package_review` review card. They cover Connect → Products ↔ Meaning →
 Use, with Inbox, Observe, and Organization supporting the journey.
 
-### Skills (29 bundles)
+### Skills (30 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`,
 `loxtep-replay-and-recovery`, `loxtep-data-operations`.
@@ -144,7 +144,7 @@ Includes: `loxtep-mcp-session`, `loxtep-auth`, `loxtep-instances`,
 `loxtep-workspace`, `loxtep-deployments`, `loxtep-queue-tracing`,
 `loxtep-process-intel`, `loxtep-ontology`, `loxtep-procedures`,
 `loxtep-agent-workspace`, `loxtep-sdk`, `loxtep-semantic-layer`,
-`semantic-ontology-mapping`, `mcp-integration`.
+`semantic-ontology-mapping`, `mcp-integration`, `report-product-issue`.
 
 ## License
 

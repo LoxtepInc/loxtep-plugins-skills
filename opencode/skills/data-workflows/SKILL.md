@@ -256,6 +256,8 @@ deploy.
   list with `list_workflows`.
 - User asks for **projects**, **flows**, **templates**, **data products**,
   **Triggers** / **Targets**, or composing/saving workflow bundles.
+- The product did the wrong thing, or a command or operation should work
+  differently: submit that with **`report-product-issue`**.
 - **SDK / programmatic ingestion:** If the user wants to write events from their
   own code (not a SaaS connector), use the **`connect-external-system`** skill's
   **SDK Connector flow** (`connector_type: "sdk"`) to create the connector, then

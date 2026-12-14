@@ -93,7 +93,7 @@ Hosted at `https://mcp.loxtep.io/ai/mcp/stream` — **11 tools:** ten job facade
 
 `assets/logo.svg` — Loxtep logo for Cursor Marketplace display.
 
-### Skills (29 bundles)
+### Skills (30 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`, `loxtep-replay-and-recovery`, `loxtep-data-operations`.
 
@@ -124,6 +124,7 @@ Scoped skill bundles under `cursor/skills/<slug>/SKILL.md` teach the agent platf
 | `loxtep-semantic-layer` | Semantic layer search, artifacts, completeness |
 | `semantic-ontology-mapping` | Map external vocabularies to the ontology |
 | `mcp-integration` | Hosted MCP access setup and validation (P5) |
+| `report-product-issue` | Report a bug, improvement, or other product feedback from this install |
 
 ## Cursor Marketplace submission
 

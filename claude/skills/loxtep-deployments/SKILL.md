@@ -477,6 +477,9 @@ not reverse persisted schema or data changes.
 
 ## Pitfalls
 
+- **A deploy failure the product should not have produced:** submit it with
+  **`report-product-issue`**. Include the deployment id, the instance, the
+  command or operation, and the error text.
 - **`list_deployments` live status needs `instance_id`.** Studio and ADR 0013
   scope deploy status per selected instance (#5087). MCP `list_deployments`
   still accepts an omitted `instance_id` and returns deployments across all
@@ -494,7 +497,8 @@ not reverse persisted schema or data changes.
   field keeps the generated label and does not replace a stored one. Do not
   rename with `update_workflow`, `update_data_product`, or Observe
   event-settings. If the platform build rejects those fields or does not apply a
-  declared label, stop and report the gap (**`data-workflows`**, Display names).
+  declared label, stop and submit it with **`report-product-issue`**. See
+  **`data-workflows`**, Display names.
   Do not rename the queue through an API. A scoped redeploy must keep declared
   labels, immutable bot/queue ids, bindings, and checkpoints, and must not start
   or unpause any other workflow.

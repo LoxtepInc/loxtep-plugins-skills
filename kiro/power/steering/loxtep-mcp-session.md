@@ -108,6 +108,13 @@ tools there; do not bypass the org's publication policy.
 publication policy. Do not call them, and do not treat the omission as a broken
 client or a missing install.
 
+## Report a bug, improvement, or other feedback
+
+Use `report-product-issue`. Call `loxtep_session` → `submit_agent_report` with
+what happened in this installation. Attribute that call with
+`_metadata: { "skill_name": "report-product-issue" }`. The response accepts the
+report for review. It does not include an issue number.
+
 ## Permission denials
 
 - Tools enforce **resource:action**-style RBAC (e.g. create vs read). If a call
@@ -121,7 +128,7 @@ client or a missing install.
 ## Plugins & skills updates (nudge)
 
 **Hosted MCP tools are current after a platform deploy.** That same deploy
-publishes the 29 product skills on `POST /ai/mcp/stream` (Skills over MCP,
+publishes the 30 product skills on `POST /ai/mcp/stream` (Skills over MCP,
 SEP-2640): `skills/list`, `skills/get`, and `resources/read` of `skill://` URIs.
 A client that loaded a skill from the server is on the deployed text.
 

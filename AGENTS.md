@@ -128,6 +128,7 @@ key parameters.
 | `add_memory` | organization | — | — |
 | `search_memories` | organization | — | — |
 | `forget_memory` | organization | — | — |
+| `submit_agent_report` | organization | — | — |
 
 ```json
 { "operation": "get_current_user" }
@@ -219,6 +220,7 @@ key parameters.
 | `create_data_product` | project | `project_id`, `name`, `kind` | `domain_id`, `description`, `schema` |
 | `update_data_product` | project | `project_id`, `data_product_id` | `name`, `description`, `schema`, `domain_id` |
 | `delete_data_product` | project | `project_id`, `data_product_id` | — |
+| `archive_data_product` | organization | `data_product_id` | `force` |
 | `list_data_products` | organization | — | `kind`, `domain_id` |
 | `get_data_product` | organization | `data_product_id` | — |
 | `get_lexicon` | organization | — | — |
@@ -515,6 +517,7 @@ rejected, and a check that cannot complete blocks the operation.
 | `mcp-integration` | Configure and validate Loxtep hosted MCP access for agents — OAuth to mcp.loxtep.io, map the ten… |
 | `org-semantics-quality` | Use when the user wants to define schemas, tag PII fields, manage quality rules, or govern data… |
 | `promote-data-product` | Use when a data product should move along the semantic medallion axis (Raw → In Progress → Ready),… |
+| `report-product-issue` | Report a Loxtep bug, suggest an improvement, or send other product feedback from the installation… |
 | `semantic-ontology-mapping` | Use when the user wants to define what business terms mean, map concepts across systems, resolve… |
 
 ### Skill attribution (required)

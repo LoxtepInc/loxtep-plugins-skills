@@ -138,7 +138,7 @@ Or install from a local clone:
 claude plugin install /path/to/loxtep-plugins-skills/claude
 ```
 
-This gives you hosted MCP, 29 skills, and auth recovery. OAuth runs on first tool call.
+This gives you hosted MCP, 30 skills, and auth recovery. OAuth runs on first tool call.
 
 See [`claude/README.md`](claude/README.md) for details.
 
@@ -309,7 +309,7 @@ Codex, and OpenCode, with Claude Code getting matching entries under
 DISABLE_TELEMETRY=1 npx -y skills@latest add LoxtepInc/loxtep-plugins-skills --list
 ```
 
-**Full set** (all 29 skills — only if you want everything):
+**Full set** (all 30 skills — only if you want everything):
 
 ```bash
 DISABLE_TELEMETRY=1 npx -y skills@latest add LoxtepInc/loxtep-plugins-skills \
@@ -339,11 +339,11 @@ plugin **or** `npx skills` — to avoid duplicate skill copies.
 
 | Plugin | Platform | Path | Description |
 |--------|----------|------|-------------|
-| **Cursor** | Cursor IDE | [cursor/](cursor/) | Marketplace plugin **`loxtep`**. Hosted MCP, 29 skills, auth rule. |
-| **Claude** | Claude Code & Cowork | [claude/](claude/) | Marketplace plugin **`loxtep-claude@loxtep`**. Hosted MCP, 29 skills, auth rule. |
-| **OpenCode** | OpenCode | [opencode/](opencode/) | `opencode.json` (`type: remote`) + 29 skills. Native OAuth. |
-| **Kiro** | Kiro IDE | [kiro/](kiro/) | Kiro Power (`kiro/power/`) or MCP config. 29 skills + 13 steering guides. |
-| **Antigravity** | Google Antigravity | [antigravity/](antigravity/) | `agy plugin install` of `antigravity/`. Native `serverUrl` MCP + OAuth. 29 skills. |
+| **Cursor** | Cursor IDE | [cursor/](cursor/) | Marketplace plugin **`loxtep`**. Hosted MCP, 30 skills, auth rule. |
+| **Claude** | Claude Code & Cowork | [claude/](claude/) | Marketplace plugin **`loxtep-claude@loxtep`**. Hosted MCP, 30 skills, auth rule. |
+| **OpenCode** | OpenCode | [opencode/](opencode/) | `opencode.json` (`type: remote`) + 30 skills. Native OAuth. |
+| **Kiro** | Kiro IDE | [kiro/](kiro/) | Kiro Power (`kiro/power/`) or MCP config. 30 skills + 13 steering guides. |
+| **Antigravity** | Google Antigravity | [antigravity/](antigravity/) | `agy plugin install` of `antigravity/`. Native `serverUrl` MCP + OAuth. 30 skills. |
 | **Codex** | OpenAI Codex | [codex/](codex/) | `codex plugin add loxtep-codex@loxtep`, or `~/.codex/config.toml` plus `codex mcp login loxtep`. |
 | **Grok** | Grok | [grok/](grok/) | User-marketplace plugin or generated skill bundles; hosted MCP + OAuth. |
 
@@ -399,6 +399,7 @@ The Loxtep platform uses this for per-skill eval and analytics when available.
 | `loxtep-semantic-layer` |
 | `semantic-ontology-mapping` |
 | `mcp-integration` |
+| `report-product-issue` |
 
 ```json
 {
