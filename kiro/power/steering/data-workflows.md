@@ -487,15 +487,16 @@ loxtep deploy
 5. `save_workflow_bundle` (`dry_run: true` → fix → persist).
 6. **Delivery grants (required for outbound writers):** declare
    `grants/{grant_id}.json` (or `project_files` / `save_delivery_grant`) with
-   `data_product_id`, consumer (`party_subject_type` + party id — e.g. domain),
-   `access_method` (e.g. `export`), and destination `connection_id`. Per-env
-   destinations are `destination_overlays[]` on that grant (prefer
-   `environment_key`) and/or `.loxtep/delivery-grant-instance-overlays.json`.
-   Save materializes the subscriber into `data_product_subscribers`. Deploy
-   upserts the overlay that matches the target env and fails closed when a
-   declared grant omits that env. Prefer MCP `list_delivery_grants` /
-   `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant` over
-   direct REST grant calls.
+   `data_product_id`, consumer (`party_subject_type` + party id — e.g. domain,
+   or `consuming_project_id` when the principal is one consuming project; that
+   id differs from the containing `project_id`), `access_method` (e.g.
+   `export`), and destination `connection_id`. Per-env destinations are
+   `destination_overlays[]` on that grant (prefer `environment_key`) and/or
+   `.loxtep/delivery-grant-instance-overlays.json`. Save materializes the
+   subscriber into `data_product_subscribers`. Deploy upserts the overlay that
+   matches the target env and fails closed when a declared grant omits that env.
+   Prefer MCP `list_delivery_grants` / `get_delivery_grant` /
+   `save_delivery_grant` / `update_delivery_grant` over direct REST grant calls.
 7. `deploy_workflow` (Flow H) — embeds the active grant into outbound Target
    writers (D6). Grant changes need a redeploy to refresh the writer snapshot.
 

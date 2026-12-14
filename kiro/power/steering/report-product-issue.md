@@ -62,6 +62,6 @@ Hosted MCP sets `client_surface` to `mcp`.
 ## After acceptance
 
 Tell the person the report was accepted and give them the `submission_id`. Stop
-there. The acceptance response is the result of this submission. If the
-response is an error, correct the fields it names and submit again. Do not send
-a second report for the same incident while the first one is still accepted.
+there. The acceptance response is the result of this submission. If the response
+is an error, correct the fields it names and submit again. Do not send a second
+report for the same incident while the first one is still accepted.

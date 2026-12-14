@@ -46,7 +46,15 @@ separate.
    suggestions at In Progress and required for Ready when the org policy blocks
    those gates.
 5. An authorized principal calls `approve_definition_proposal` for that exact
-   revision. Revising cancels the approval.
+   revision. Revising cancels the approval. `revise_shape_proposal` stores the
+   new revision against the Shape version applied now. Pass
+   `base_definition_revision` and evidence refs from the latest
+   `get_definition_evidence` revision. When the submitted base, the evidence
+   revision, and the applied version disagree, revise is refused before a review
+   task is opened and the message names each revision. Start a fresh proposal
+   with `submit_shape_proposal` and `base_definition_revision` set to the
+   applied revision. Leave the earlier proposal as it is. Revise does not apply
+   the proposal.
 6. `apply_definition_proposal`. The response includes `catalog_snapshot`.
    `schema.key` there is the storage key. Retrying an applied revision rewrites
    that snapshot and does not create another shape. A shape apply does not

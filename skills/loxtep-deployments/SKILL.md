@@ -496,10 +496,9 @@ not reverse persisted schema or data changes.
   rename with `update_workflow`, `update_data_product`, or Observe
   event-settings. If the platform build rejects those fields or does not apply a
   declared label, stop and submit it with **`report-product-issue`**. See
-  **`data-workflows`**, Display names.
-  Do not rename the queue through an API. A scoped redeploy must keep declared
-  labels, immutable bot/queue ids, bindings, and checkpoints, and must not start
-  or unpause any other workflow.
+  **`data-workflows`**, Display names. Do not rename the queue through an API. A
+  scoped redeploy must keep declared labels, immutable bot/queue ids, bindings,
+  and checkpoints, and must not start or unpause any other workflow.
 - **Deploy is required after ANY graph change** — adding or removing nodes,
   wiring edges, updating transformation configs, or changing the trigger
   schedule are all design-time operations that have no runtime effect until

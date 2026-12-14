@@ -102,12 +102,40 @@ groups, not permission to bulk accept: definitions may conflict across sources.
 | `type_binding` / `semantic_infer_ontology`    | Acceptance can write a product graph mapping. Inspect mapping and review state. Do not use this to bypass shape → concept alignment on a product with an applied shape.                                                                                                                                  |
 | `ontology_concept_mapping_proposal`           | Acceptance saves a shared concept, its reviewed property mappings, and class relationships. Read `get_ontology_concept` using the returned `concept_id`; inspect field mappings, review status and provenance. Product IDs are provenance; adoption is separate. Canonical targets require active packs. |
 | `product_shape` / `product_semantic_bindings` | Product definition work: follow `define-data-product-shape`, exact revision approval/application, and read definition status. Do not infer application from the generic decision label.                                                                                                                  |
+| `shape_field_term`                            | Pending review of one published term on one field of the current unapplied Shape. Acceptance records the decision and does not publish, apply, or bind.                                                                                                                                                  |
 
 When a person has accepted a proposal, inspect `materialized` in the accept
 response. `false` means decision-only; missing means unverified. Even `true`
 does not prove every consumer was updated or that a product is Ready. Never
 invent an apply operation or bypass a required human review to compensate for a
 missing effect.
+
+### Map one field on an unapplied Shape
+
+A published term can be proposed against one field of the current domain Shape
+version before any product exists. Call `loxtep_meaning` operation
+`create_semantic_proposal`. Omit `data_product_id`.
+
+```json
+{
+  "operation": "create_semantic_proposal",
+  "proposal_type": "shape_field_term",
+  "proposal_payload": {
+    "schema_id": "<domain schema uuid>",
+    "schema_version_id": "<current domain schema version uuid>",
+    "field_path": "operation",
+    "term_id": "<published term id>"
+  }
+}
+```
+
+`term_uri` may be sent instead of `term_id`, or with it when both name the same
+published term. The draft stays `pending`. It does not publish the Shape, apply
+it to a product, or bind the term. Read `mapping` and `disposition` on the
+response, or list the same row with `list_semantic_proposals` and
+`proposal_type` `shape_field_term`. A schema version that is not current is
+refused. The REST body is the same on `POST /semantic-layer/semantic-proposals`.
+The organization is the caller session.
 
 ### Organization inference and review
 
@@ -204,21 +232,22 @@ Accepting and rejecting are person actions in Loxtep.
 | `loxtep_meaning`        | `list_canonical_knowledge`   | read       |
 | `loxtep_meaning`        | `update_canonical_knowledge` | write      |
 | `loxtep_meaning`        | `import_semantic_bundle`     | write      |
+| `loxtep_meaning`        | `create_semantic_proposal`   | write      |
 | `loxtep_meaning`        | `list_semantic_proposals`    | read       |
 | `loxtep_meaning`        | `infer_proposal_definitions` | write      |
 | `loxtep_package_review` | `review_semantic_package`    | read       |
 
 ## MCP mapping
 
-| Step             | `operation`                  | Scope        | Notes                                                                  |
-| ---------------- | ---------------------------- | ------------ | ---------------------------------------------------------------------- |
-| Search           | `search_semantic_layer`      | organization | Filters: `artifact_types`, `domain`, `domain_id`, `industry_relevance` |
-| Get artifact     | `get_semantic_artifact`      | organization | Requires `artifact_type` + `id`                                        |
-| Completeness     | `get_semantic_completeness`  | organization | Optional `domain_id` filter                                            |
-| Create knowledge | `create_canonical_knowledge` | organization | Requires `type`, `title`, `body`, `classification`                     |
-| Get knowledge    | `get_canonical_knowledge`    | organization | Exactly one of `id` (UUID) or `content_ref` (e.g. `wiki:{dp}:{page}`)  |
-| List knowledge   | `list_canonical_knowledge`   | organization | Optional: `organization_id`, `lifecycle_state`, `content_ref_prefix`   |
-| Update knowledge | `update_canonical_knowledge` | organization | Requires `id` + fields to update                                       |
+| Step             | `operation`                  | Scope        | Notes                                                                                                                               |
+| ---------------- | ---------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Search           | `search_semantic_layer`      | organization | Filters: `artifact_types`, `domain`, `domain_id`, `industry_relevance`                                                              |
+| Get artifact     | `get_semantic_artifact`      | organization | Requires `artifact_type` + `id`                                                                                                     |
+| Completeness     | `get_semantic_completeness`  | organization | Optional `domain_id` filter                                                                                                         |
+| Create knowledge | `create_canonical_knowledge` | organization | Requires `type`, `title`, `body`, `owner`, `classification`, and skill attribution. Omitted `lifecycle_state` is stored as `draft`. |
+| Get knowledge    | `get_canonical_knowledge`    | organization | Exactly one of `id` (UUID) or `content_ref` (e.g. `wiki:{dp}:{page}`)                                                               |
+| List knowledge   | `list_canonical_knowledge`   | organization | Optional: `organization_id`, `lifecycle_state`, `content_ref_prefix`                                                                |
+| Update knowledge | `update_canonical_knowledge` | organization | Requires `id`. Send `type` and `lifecycle_state` to correct that same artifact.                                                     |
 
 ## Canonical Knowledge Types
 
@@ -235,14 +264,28 @@ agents can query for context:
 
 ### Creating Canonical Knowledge
 
+Required on every create: `type`, `title`, `body`, `owner`, `classification`,
+and skill attribution `_metadata: { "skill_name": "loxtep-semantic-layer" }`. A
+call missing `owner` is rejected and nothing is stored. `organization_id` comes
+from the session when it is omitted.
+
+`type` is `strategy`, `positioning`, `brand_voice`, `org_structure`, `policy`,
+or `process_doc`. A `process_doc` create is stored and returned as `process_doc`
+from `create_canonical_knowledge` and `get_canonical_knowledge`.
+
+When `lifecycle_state` is omitted, the artifact is stored as `draft`. Set
+`lifecycle_state` only when that state is the one you mean to record.
+`change_propagation_policy` defaults to `queue_review` when omitted.
+
 ```json
 {
   "operation": "create_canonical_knowledge",
-  "type": "strategy",
-  "title": "Q4 2024 Revenue Strategy",
-  "body": "Our strategy is to increase ARR by 40% through expansion of enterprise accounts...",
+  "type": "process_doc",
+  "title": "Customer onboarding",
+  "body": "How we onboard a customer, from first request through handoff.",
   "classification": "internal",
-  "owner": "strategy-team@company.com"
+  "owner": "ops@example.com",
+  "_metadata": { "skill_name": "loxtep-semantic-layer" }
 }
 ```
 
@@ -280,12 +323,18 @@ Do not pass both `id` and `content_ref` on get.
 
 ### Updating Knowledge
 
+`update_canonical_knowledge` changes the artifact with that `id`. It does not
+create a second artifact. Send `type` and `lifecycle_state` to correct those
+fields on the same record. Read it back with `get_canonical_knowledge` and the
+same `id`.
+
 ```json
 {
   "operation": "update_canonical_knowledge",
-  "id": "<knowledge-id>",
-  "title": "Updated Q4 2024 Revenue Strategy",
-  "body": "We've adjusted our targets to 45% ARR growth..."
+  "id": "<knowledge-uuid>",
+  "type": "process_doc",
+  "lifecycle_state": "draft",
+  "_metadata": { "skill_name": "loxtep-semantic-layer" }
 }
 ```
 

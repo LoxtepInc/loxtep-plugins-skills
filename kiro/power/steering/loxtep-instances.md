@@ -513,9 +513,9 @@ non-string, `""`, or whitespace, and the switcher shows **env missing**.
 ```
 
 These JSON bodies were not run against a live instance (unverified). Do not send
-`metadata.observe_namespace`, `metadata.routing`, `upgrade_mode`, or
-`botmon_lite_allowed_cidrs` through this merge. Those fields have their own
-refusals under [update_instance](#update_instance).
+`metadata.observe_namespace`, `metadata.routing`, `upgrade_mode`,
+`botmon_lite_allowed_cidrs`, or `aws_tags` through this merge. Those fields have
+their own refusals under [update_instance](#update_instance).
 
 ### MCP
 
@@ -587,6 +587,30 @@ attempt to set, change, or remove it with **400** (`ValidationFailed`:
 send `metadata.observe_namespace`, `metadata.observeNamespace`, or
 `metadata.routing.observe_namespace` / `observeNamespace`, and do not send
 `routing: {}` or `routing: null` to wipe it.
+
+**AWS tags.** `aws_tags` (PUT body field, not `metadata`) is the customer's list
+of AWS tags for a managed or self-hosted instance:
+`[{"key": "CostCenter", "value": "1234"}]`. It is separate from the billing
+category, which is only for Loxtep's own reports. It replaces the stored list,
+and `[]` clears it. On create, send the same list as `metadata.aws_tags`.
+`metadata.aws_tags` on update is refused.
+
+Install and upgrade merge the list under the Loxtep system tags onto the
+instance's rstreams bus stack, runtimes stack, the Loxtep-owned `cdk-loxtep`
+toolkit stack and the Iceberg S3 Tables bucket. `organization_id`, `instance_id`
+and every `loxtep:*` key are set by Loxtep and win. Resources a stack already
+holds get the tags, because the upgrade updates the existing stack. A changed
+list is saved and a same-version upgrade is requested
+(`reason: aws_tags_updated`), like the Botmon Lite allowlist.
+
+Refused with **400**, nothing saved: an `aws:` or `loxtep:` key (any case),
+`organization_id`, `instance_id`, a key over 128 characters, a value over 256, a
+repeated key, a character AWS does not allow, more than 45 tags, and any tags on
+a shared instance. **409** when the instance has no core version yet. Removing a
+tag removes it from the bus, runtimes and Iceberg bucket. It stays on
+`cdk-loxtep`, because Loxtep cannot tell which tags on that stack it added.
+These statuses and sentences come from the handler and its tests. They were not
+captured from a live API call (unverified).
 
 The row update and the sends run in one database transaction. A failed send
 rolls the update back. The raw exception is logged. The client gets the sentence

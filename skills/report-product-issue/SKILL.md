@@ -3,10 +3,9 @@ name: report-product-issue
 description:
   Report a Loxtep bug, suggest an improvement, or send other product feedback
   from the installation where it happened. Use when something in this install
-  did the wrong thing, a command or operation should change, or the person
-  asks to file what went wrong. Submit with loxtep_session
-  submit_agent_report, loxtep report --file, or
-  client.session.submit_agent_report.
+  did the wrong thing, a command or operation should change, or the person asks
+  to file what went wrong. Submit with loxtep_session submit_agent_report,
+  loxtep report --file, or client.session.submit_agent_report.
 license: MIT
 metadata:
   platform: loxtep
@@ -75,6 +74,6 @@ Hosted MCP sets `client_surface` to `mcp`.
 ## After acceptance
 
 Tell the person the report was accepted and give them the `submission_id`. Stop
-there. The acceptance response is the result of this submission. If the
-response is an error, correct the fields it names and submit again. Do not send
-a second report for the same incident while the first one is still accepted.
+there. The acceptance response is the result of this submission. If the response
+is an error, correct the fields it names and submit again. Do not send a second
+report for the same incident while the first one is still accepted.
