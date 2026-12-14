@@ -1,7 +1,7 @@
 # User stories → Customer MCP (Loxtep monorepo index)
 
 > **Product skill prose** in this repo is `.agents/skills/<slug>/SKILL.md`.
-> `POST /ai/mcp/stream` publishes the 29 skills in `PLATFORM_SKILL_DEFINITIONS`
+> `POST /ai/mcp/stream` publishes the 30 skills in `PLATFORM_SKILL_DEFINITIONS`
 > (Skills over MCP, SEP-2640) from the AgentCore mirror of those files. Clients
 > that do not load skills from the server install the same prose from
 > `loxtep-plugins-skills` (`cursor/skills/`, `claude/skills/`, and the other

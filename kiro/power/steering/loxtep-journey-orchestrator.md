@@ -40,6 +40,7 @@ state and the actual native policy for any decision still required.
 - **Replay, repull or repair history:** use `loxtep-replay-and-recovery`.
 - **Stale destination, lag or processing incident:** use
   `loxtep-data-operations`.
+- **Product bug, improvement, or other feedback:** use `report-product-issue`.
 - **Change a published Shape/key/grain:** use `define-data-product-shape` and
   `discover-govern-lineage` for compatibility and affected consumers.
 - **Release definitions:** use `data-workflows` and `loxtep-deployments`; tie

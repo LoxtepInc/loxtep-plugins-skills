@@ -71,9 +71,10 @@ failure. A partial query is not complete endpoint evidence.
 - **Source or access failure:** report its supported recovery path or exact
   missing access; preserve source-position safeguards. An invalid event and a
   source-position failure can have different native dispositions.
-- **Missing/broken native capability:** report a sanitized reproducible handoff
-  in the owning platform repository when that work is requested. Do not create a
-  duplicate customer implementation to conceal the gap.
+- **Missing/broken native capability:** when a report is requested, submit it
+  with **`report-product-issue`**: what happened, what was expected, and the
+  command or operation. Do not create a duplicate customer implementation to
+  conceal the gap.
 
 Do not pause healthy consumers or add workflow-wide completion gates merely
 because one node is behind. Native governance or a user-requested cutover may

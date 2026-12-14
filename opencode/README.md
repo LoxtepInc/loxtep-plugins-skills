@@ -104,7 +104,7 @@ OpenCode discovers `loxtep_*` tools and skills automatically. Skills load on-dem
 
 Hosted at `https://mcp.loxtep.io/ai/mcp/stream` — **11 tools:** ten job facades (`loxtep_session`, `loxtep_connect`, `loxtep_workspace`, `loxtep_build`, …) plus the MCP Apps-only `loxtep_package_review` review card. They cover Connect → Products ↔ Meaning → Use, with Inbox, Observe, and Organization supporting the journey.
 
-### Skills (29 bundles)
+### Skills (30 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`, `loxtep-replay-and-recovery`, `loxtep-data-operations`.
 
@@ -135,6 +135,7 @@ See [docs/skills-user-stories.md](../docs/skills-user-stories.md). Skills live u
 | `loxtep-semantic-layer` | Semantic layer search |
 | `semantic-ontology-mapping` | External vocabulary mapping |
 | `mcp-integration` | Hosted MCP access (P5) |
+| `report-product-issue` | Report a bug, improvement, or other product feedback from this install |
 
 ## Skill permissions (optional)
 

@@ -4,7 +4,8 @@ description:
   Bootstrap @loxtep/sdk in Node (auth, env, REST vs Loxtep streams), map MCP
   tools to SDK methods, including client.connect.connectors, and avoid mixing
   JWT with IAM. Use when adding Loxtep SDK usage, queue readers/writers, or
-  pairing MCP with runtime code.
+  pairing MCP with runtime code. To report a product bug or improvement from
+  this install, use report-product-issue.
 metadata:
   documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/antigravity/skills/loxtep-sdk/SKILL.md
 ---
@@ -28,7 +29,7 @@ and `error_queue_display_name` on the owning node. Change them with edit →
 `get_runtime_mapping`. `loxtep deploy` deploys the whole project. Do not rename
 through `update_workflow`, `update_data_product`, or Observe event-settings. If
 the platform build does not accept or apply a declared queue label, stop and
-report that gap instead of an API rename. See **`data-workflows`**.
+submit that with **`report-product-issue`**. See **`data-workflows`**.
 
 **Trigger** = connector at the ingest head; **Target** = connector at the
 delivery tail — both are `connections/{id}.json` with `connector_id`. Delivery
@@ -72,6 +73,16 @@ or SDK `client.build.triggers.reset_backfill` (`@loxtep/sdk` 0.9.33, Python
 `loxtep` 0.8.1). That clears only
 `native-source-checkpoint:backfill:<connection_id>`. CDC and lookup checkpoints
 stay. See **`connect-external-system`**.
+
+## Report a product issue
+
+When this install does the wrong thing, or a command or SDK method should work
+differently, follow **`report-product-issue`**.
+
+From a CLI that includes the command: `loxtep report --file <path>` (`--file -`
+reads stdin). From code: `client.session.submit_agent_report`. The result is a
+submission id. The field list, and what to do when this CLI does not include
+`report` yet, are in **`report-product-issue`**.
 
 ## CLI workspace commands (plural + status)
 

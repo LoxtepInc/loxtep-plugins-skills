@@ -101,7 +101,7 @@ Hosted at `https://mcp.loxtep.io/ai/mcp/stream` — **11 tools:** ten job facade
 
 `rules/loxtep-mcp-auth.mdc` — guides the agent to reconnect the hosted MCP server when auth fails (OAuth 2.1 recovery).
 
-### Skills (29 bundles)
+### Skills (30 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`, `loxtep-replay-and-recovery`, `loxtep-data-operations`.
 
@@ -132,6 +132,7 @@ Scoped skill bundles under `claude/skills/<slug>/SKILL.md`. See [docs/skills-use
 | `loxtep-semantic-layer` | Semantic layer search, artifacts, completeness |
 | `semantic-ontology-mapping` | Map external vocabularies to the ontology |
 | `mcp-integration` | Hosted MCP access setup and validation (P5) |
+| `report-product-issue` | Report a bug, improvement, or other product feedback from this install |
 
 ## Submission (Claude plugin discovery)
 
