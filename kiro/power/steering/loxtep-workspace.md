@@ -145,17 +145,23 @@ operations do not take it. Project operations that require `instance_id`:
 `deploy_project`, `deploy_workflow`, `restore_version`,
 `set_connection_instance_binding`, `transition_partitions`. Project operations
 that take an optional `instance_id`: `archive_workflow`, `get_workflow_graph`,
-`list_connection_instance_bindings`, `reindex_workspace`, `reset_backfill`,
-`save_delivery_grant`, `save_workflow_bundle`, `update_delivery_grant`.
-`create_project` takes an optional `instance_id`. `get_project_workspace_status`
-accepts an optional `instance_id` only inside `local_hint`. A session bind
-(`X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id`, or `loxtep_session`
-`bind_workspace`) is inherited when `project_id` or `instance_id` is omitted. An
-explicit argument overrides the bind for that call. A partial pin, a header that
-disagrees with the stored session, or another organization's project or instance
-fails the call. Any instance in the organization that is not deleted may be
-bound. Each instance holds its own copy of the project workspace. A project in
-another organization is HTTP 403 `project_forbidden`
+`list_connection_instance_bindings`, `list_workflows`, `reindex_workspace`,
+`reset_backfill`, `save_delivery_grant`, `save_workflow_bundle`,
+`update_delivery_grant`. `list_workflows` reads the workflow definitions in the
+selected instance workspace, the same definitions `get_workflow_graph` reads. A
+failed read, or an `environment_key` that does not match that instance, is an
+error that names the repair. Pass `instance_id` from
+`get_project_workspace_status`. `reindex_workspace` rebuilds the search index
+from those definitions and does not create them. `create_project` takes an
+optional `instance_id`. `get_project_workspace_status` accepts an optional
+`instance_id` only inside `local_hint`. A session bind (`X-Loxtep-Project-Id`
+and `X-Loxtep-Instance-Id`, or `loxtep_session` `bind_workspace`) is inherited
+when `project_id` or `instance_id` is omitted. An explicit argument overrides
+the bind for that call. A partial pin, a header that disagrees with the stored
+session, or another organization's project or instance fails the call. Any
+instance in the organization that is not deleted may be bound. Each instance
+holds its own copy of the project workspace. A project in another organization
+is HTTP 403 `project_forbidden`
 (`Project is not in the authenticated organization`). An instance in another
 organization is HTTP 403 `instance_forbidden`
 (`Instance is not in the authenticated organization`). A missing project is HTTP
@@ -197,6 +203,12 @@ Reading this resource does not set the bind. Hosted MCP does not read
   restores into that instance's workspace bucket. A missing, blank, or non-UUID
   `instance_id` fails validation.
 - Do not treat hosted MCP as able to `clone` onto disk — use the plan + CLI.
+- When `get_project_workspace_status` says cloud metadata is absent,
+  `next_action` is `link` and `materialization_plan.mode` is `link_existing`.
+  Run `loxtep projects link <project_id>`, or `loxtep init` and `loxtep attach`
+  in the directory. Do not run `loxtep projects clone`. Do not deploy the
+  project. Do not bind a GitHub repository so that clone can succeed. A
+  successful metadata read keeps `next_action` `clone`.
 - `loxtep projects clone` of an unbound project fails (exit 1) when the opened
   workspace has no `.loxtep/project.json`. The export API returns 409
   `project_metadata_unavailable` and the message names the missing S3 key.
