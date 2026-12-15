@@ -294,7 +294,9 @@ following as a live transcript.
   (default 60s); OOM text contains `memory limit exceeded`. Failed `data`
   includes `error_code` from `classifyWarehouseError` (same mapping as HTTP
   execute: `query_timeout` / `query_error` / `query_cancelled` /
-  `configuration_error`). Do not describe an OOM as a timeout.
+  `configuration_error` / `connection_busy`). `connection_busy` is retryable:
+  the failed `data` also carries `retry_after_ms`, the milliseconds to wait
+  before running the same query again. Do not describe an OOM as a timeout.
 - **`get_query_results` vs `partial`** — today a `partial` poll looks pending.
   Trust `execute_query`'s `data.status` until they match.
 - Large result sets — use limits / pagination per platform.
