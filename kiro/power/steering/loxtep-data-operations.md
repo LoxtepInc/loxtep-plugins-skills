@@ -48,24 +48,34 @@ failure. A partial query is not complete endpoint evidence.
   supported memory, batch, query or execution changes in the declarative
   definition. Native fanout means multiple invocations with one converged
   checkpoint; fixed partitioning means stable key owners with independent
-  checkpoints. Follow `data-workflows` for selection and schema support. Native
-  fanout configuration is distinct from inventing a scheduler or worker
-  protocol. Do not replace LeoCron or build a customer execution engine. Inspect
-  shared-checkpoint progress and worker durations for fanout, and each worker's
-  checkpoint/lag and ownership for partitioning. A hot key is not split by
-  adding workers. Account for multiplied query concurrency and source load; a
-  higher count does not fix source throttling or a failed destination. Check
-  ordering/replay requirements before recommending either pattern. Established
-  partition-layout changes use `loxtep_build` → `transition_partitions` on an
-  explicitly selected instance, with `node_id` (or legacy `connection_id` —
-  exactly one), `instance_id`, and `partition_count`. Any stream node, not only
-  MongoDB lookup. Preview and save desired execution before apply. The operation
-  pauses, waits for idle, preserves old checkpoints, seeds new workers from the
-  oldest committed position, switches ownership and unpauses. Obtain
-  authorization for resulting reprocessing. Retry incomplete phases with the
-  same token/count; never manually unpause or edit the pending group. Report
-  `native_cutover_unavailable` when the instance lacks the native API. Do not
-  change group identity or reset cursors to evade a transition guard.
+  checkpoints. Payload/event-id keys hash selected values; `key: "queue_file"`
+  assigns each live S3 queue file to one worker (partitioning-only, no
+  `instances`/`dynamic_fanout`, live contiguous metadata only; archive/snapshot
+  reads fail; order is per worker). Follow `data-workflows` for selection and
+  schema support. Native fanout configuration is distinct from inventing a
+  scheduler or worker protocol. Do not replace LeoCron or build a customer
+  execution engine. Inspect shared-checkpoint progress and worker durations for
+  fanout, and each worker's checkpoint/lag and ownership for partitioning. A hot
+  key is not split by adding workers. File ownership does not split a hot
+  business key across files into a global order. Account for multiplied query
+  concurrency and source load; a higher count does not fix source throttling or
+  a failed destination. Check ordering/replay requirements before recommending
+  either pattern. Established partition-layout changes use `loxtep_build` →
+  `transition_partitions` on an explicitly selected instance, with `node_id` (or
+  legacy `connection_id` — exactly one), `instance_id`, and `partition_count`.
+  Optional `target_key: "queue_file"` is a same-count key switch: original
+  workers drain through a shared live queue-file boundary, then keep their ids
+  and checkpoints (no replay). Apply of `target_key` needs the saved execution
+  to already have `key: "queue_file"` and active fixed **route** workers at that
+  count. Count cutover applies to any stream node, not only MongoDB lookup.
+  Preview and save desired execution before apply. A count cutover pauses, waits
+  for idle, preserves old checkpoints, seeds new workers from the oldest
+  committed position, switches ownership and unpauses. Obtain authorization for
+  resulting reprocessing. Retry incomplete phases with the same token, count,
+  and `target_key`; never manually unpause or edit the pending group. Report
+  `native_cutover_unavailable` when the instance lacks the native API, and
+  `unsupported_key_transition` when a file-key switch is refused. Do not change
+  group identity or reset cursors to evade a transition guard.
 - **Replay / historical repair:** hand off to `loxtep-replay-and-recovery` with
   the exact affected scope and evidence.
 - **Source or access failure:** report its supported recovery path or exact

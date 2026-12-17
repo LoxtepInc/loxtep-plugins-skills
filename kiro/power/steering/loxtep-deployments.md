@@ -23,21 +23,29 @@ authoring the setting.
   checkpoint. Optional `instances` (1–20, default 1, including that partition's
   parent) fans out inside each partition, or `dynamic_fanout` instead of a fixed
   count; changing only `instances` or the dynamic policy is ordinary save/deploy
-  and reuses worker identities. `key` is `event_id`, `mongodb_document_id`, or
-  payload `fields` with optional `on_missing` (`error` default, or `event_id`).
-  Deployment generates the worker set; customers do not supply worker indexes,
-  generated bot IDs or checkpoint locations. An established layout change
-  requires a supported transition, including returning multiple partitions to
-  one worker. Use `loxtep_build` → `transition_partitions` on the exact instance
-  with `node_id` (or legacy `connection_id` — exactly one), `instance_id`, and
-  `partition_count`. Preview first, save the desired execution count, then apply
-  the returned plan_token. It pauses the old group, waits for idle, preserves
-  its cursors, seeds replacement workers at the oldest committed checkpoint,
-  commits ownership and unpauses. Reprocessing requires owner authorization.
-  Repeat the same token/count while incomplete; deploy the saved layout after
+  and reuses worker identities. Payload/event-id `key` is `event_id`,
+  `mongodb_document_id`, or payload `fields` with optional `on_missing` (`error`
+  default, or `event_id`). `key: "queue_file"` is partitioning-only (no
+  `instances`/`dynamic_fanout`): each live S3 queue file maps to one worker.
+  Studio does not list Queue file; set it on the node JSON. Deployment generates
+  the worker set; customers do not supply worker indexes, generated bot IDs or
+  checkpoint locations. An established layout change requires a supported
+  transition, including returning multiple partitions to one worker. Use
+  `loxtep_build` → `transition_partitions` on the exact instance with `node_id`
+  (or legacy `connection_id` — exactly one), `instance_id`, and
+  `partition_count`. Optional `target_key: "queue_file"` is a same-count key
+  switch (drain through a shared live file end, keep worker ids and checkpoints,
+  no replay). Apply of `target_key` requires the saved execution to already have
+  `key: "queue_file"` and active fixed **route** workers at that count. Preview
+  first, save the desired execution, then apply the returned plan_token. A count
+  cutover pauses the old group, waits for idle, preserves its cursors, seeds
+  replacement workers at the oldest committed checkpoint, commits ownership and
+  unpauses. Reprocessing requires owner authorization. Repeat the same token,
+  count, and `target_key` while incomplete; deploy the saved layout after
   completion to refresh the snapshot. Older native stacks report
-  `native_cutover_unavailable`; report that prerequisite rather than changing
-  group IDs, deleting workers or resetting cursors.
+  `native_cutover_unavailable` or `unsupported_key_transition`; report that
+  prerequisite rather than changing group IDs, deleting workers or resetting
+  cursors.
 
 A matching registered bot with no `entity_config` fails deploy with:
 
