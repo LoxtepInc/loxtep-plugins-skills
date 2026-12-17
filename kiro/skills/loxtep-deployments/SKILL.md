@@ -296,10 +296,13 @@ registered, so they are not archived as orphans.
 
 Bots the scan does not adopt are not written. The log line
 `Adopted existing bus` includes the count `unmanaged_bots`. The deploy calls do
-not return that list. A bot that remains in scope is unmanaged when it lacks
-`LOXTEP_PROJECT_ID` or `LOXTEP_WORKFLOW_ID`, when this organization has no
-workspace for the target project, or when its workflow id is not in the
-workspace.
+not return that list. After the deploy-target filter, remaining bots already
+have `LOXTEP_PROJECT_ID` for the target project; a missing project id is out of
+scope and is not unmanaged. A remaining bot is unmanaged when `deploy_project`
+finds it missing `LOXTEP_WORKFLOW_ID`, when this organization has no workspace
+for the target project, or when its workflow id is not in the workspace.
+`deploy_workflow` filters bots without `LOXTEP_WORKFLOW_ID` out of scope, so
+they do not count as unmanaged.
 
 `deploy_project` still archives a bot of the project you are deploying when that
 workflow is neither in the project catalog nor adopted. The archive sets the bot
