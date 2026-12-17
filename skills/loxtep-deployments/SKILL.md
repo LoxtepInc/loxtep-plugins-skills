@@ -1,6 +1,6 @@
 ---
 name: loxtep-deployments
-version: 1.2.22
+version: 1.2.23
 scope: organization
 description:
   Use when the user wants to deploy a project or workflow to a runtime instance,
@@ -381,7 +381,7 @@ not reverse persisted schema or data changes.
 | Facade           | Operation             | Scope        | Required                                   | Optional                                             |
 | ---------------- | --------------------- | ------------ | ------------------------------------------ | ---------------------------------------------------- |
 | `loxtep_build`   | `deploy_project`      | project      | `project_id`, `instance_id`                | `force_redeploy`                                     |
-| `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`                  |
+| `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`, `expected_workspace_revision` |
 | `loxtep_observe` | `list_deployments`    | organization | — (live status: pass `instance_id`)        | `project_id`, `instance_id`, `workflow_id`, `status` |
 | `loxtep_observe` | `get_deployment`      | organization | `deployment_id`                            | —                                                    |
 | `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`                                        |
@@ -392,7 +392,7 @@ not reverse persisted schema or data changes.
 | --------------- | ---------------- | --------------------- | ------------ | ----------------------------------------------------------------------------------------- |
 | List            | `loxtep_observe` | `list_deployments`    | organization | Live status **requires** `instance_id`; also filter `project_id`, `workflow_id`, `status` |
 | Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                      |
-| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; `skip_validation` bypasses pre-deploy checks                             |
+| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; pin with `expected_workspace_revision` from `get_workflow_graph`; `skip_validation` bypasses pre-deploy checks |
 | Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                        |
 | Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                                                |
 
@@ -542,6 +542,25 @@ not reverse persisted schema or data changes.
   `project_id`. Poll that `deployment_id`. `force_redeploy` skips this guard.
   `deploy_project` does not use this workflow-on-instance conflict check. The
   deploy path does not consult this flag when it uploads code.
+- **`expected_workspace_revision`** on `deploy_workflow` is optional
+  (`sha256:` plus 64 hex digits). Pass `workspace_revision` from
+  `get_workflow_graph` for the same instance. Do not pass
+  `deployment.workspace_revision`. When it is set, the MCP tool skips its own
+  already-in-progress pre-check and `POST /workflows/deployments` owns revision
+  checks and conflicts. A `success: false` POST body is a tool error. REST
+  echoes `expected_workspace_revision` on success as the digest of the selected
+  workflow in that instance workspace. Unpinned shared legacy workflows with no
+  workspace root omit it and do not claim a verified revision. Mismatch is HTTP
+  **409**
+  `Selected workflow revision is not in the target instance workspace. Pull or save the requested workflow and retry.`
+  (`error.details`: `expected_workspace_revision`, `workspace_revision`,
+  `instance_id`). Missing from the selected workspace is HTTP **404**
+  `Workflow not found in the selected instance workspace; pull or save it there before deploying.`
+  The worker fails a queued pin that no longer matches:
+  `Cannot deploy selected workflow revision <expected>: target workspace contains <actual>. Pull or save the selected workflow on this instance and retry.`
+  Deploy materializes the executable bundle from that instance workspace
+  (`materializeSelectedWorkflow`), not a stale generated bundle or project-wide
+  transformations. (From code and unit tests, not a live call.)
 - **`skip_validation`** on `deploy_workflow` bypasses pre-deploy validation
   (graph completeness, connection tests). Use only for known-good redeployments.
 - **Status values:** `deploy_workflow` returns status `requested`.
@@ -791,8 +810,9 @@ Cannot deploy to <type> instance <id>: connection_details.code_bucket is not set
 
 `<type>` is `managed` or, for a self-hosted instance, `customer`. `<id>` is the
 instance id. Use the same upgrade or `force_runtimes_redeploy` fix, then
-`deploy_workflow` again. The next workflow deploy copies the current bundle and
-`code_key` objects, and keeps any object already in the instance bucket.
+`deploy_workflow` again. The next workflow deploy materializes from the
+selected instance workspace, copies that bundle and `code_key` objects, and
+keeps any object already in the instance bucket.
 
 On a dedicated runtime, custom-code and MicroVM nodes without
 `entity_config.code_bucket` throw:
