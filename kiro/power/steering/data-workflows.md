@@ -1681,7 +1681,12 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   Pass all three: `project_id`, `workflow_id`, `instance_id`.
 - **`save_workflow_bundle` is the preferred agent authoring path** — compose
   full JSON, `dry_run: true` first, then persist. Do not use sequential
-  `patch_workflow_graph` for new flows.
+  `patch_workflow_graph` for new flows. A complete connection file (non-empty
+  `key`, `name`, `type`, `status`, plus a `configuration` object) **replaces**
+  saved `configuration`; removed keys stay removed. Identity, `connector_id`,
+  `credential_parameter_store_refs`, and omitted `ingestion_config` /
+  `delivery_config` stay. A compose snippet that omits those identity fields
+  still merges. `update_trigger` / `update_target` still merge key by key.
 - **`patch_workflow_graph`** — Studio UI incremental edits only; not for
   building flows from scratch.
 - **`apply_template`** requires `project_id` — not the same as org-only template
