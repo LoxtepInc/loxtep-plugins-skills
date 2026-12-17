@@ -241,14 +241,19 @@ can write or read events through those containers.
 
 1. `deploy_project` — triggers async deployment (requires `project_id` +
    `instance_id`)
-2. `list_deployments` or `get_deployment` — poll until status is `deployed` or
-   `failed`. Those MCP reads apply the 15-minute never-started check. A stale
-   `pending` or `in_progress` row is stored and returned as `failed` with
-   `failure_reason` `never_started_pending`. `list_deployments` checks every
-   `pending` or `in_progress` row in scope (the caller's organization, plus any
-   `project_id`, `workflow_id`, `instance_id`, and `orphaned`), persists the
-   flips, then applies `status` and pagination. A `status=pending` list does not
-   include rows this read stored as `failed`. A LeoCron bot
+2. `list_deployments` — poll until each workflow's status is `deployed` or
+   `failed`. For **live status**, pass `instance_id` (the same instance
+   `deploy_project` targeted) and usually `workflow_id` / `project_id`. Omitting
+   `instance_id` returns rows across all instances; never treat the newest
+   `status=deployed` row as live. `get_deployment` is for a `deployments` row id
+   from `deploy_workflow`, not a substitute for that instance filter. Those MCP
+   reads apply the 15-minute never-started check. A stale `pending` or
+   `in_progress` row is stored and returned as `failed` with `failure_reason`
+   `never_started_pending`. `list_deployments` checks every `pending` or
+   `in_progress` row in scope (the caller's organization, plus any `project_id`,
+   `workflow_id`, `instance_id`, and `orphaned`), persists the flips, then
+   applies `status` and pagination. A `status=pending` list does not include
+   rows this read stored as `failed`. A LeoCron bot
    (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
    rows without a poll. Poll paths still apply the same check on read. See
    **`loxtep-deployments`**, Deployment status polling rules.
@@ -389,7 +394,7 @@ automatically.
 | `loxtep_build`   | `get_sdk_config`                                                                                                   | read       | Writer identity + snippet. Bus physical names: REST stream-config, not this op                     |
 | `loxtep_build`   | `get_entity_schemas` / `save_workflow_bundle` / `save_delivery_grant` / `deploy_workflow` / `list_workflows`       | write/read | Delivery: DPT head + Target + grant (`workflow_type: "delivery"`); grant operations are MCP-only.  |
 | `loxtep_build`   | `deploy_workflow`                                                                                                  | write      | Deploy a single workflow to an instance                                                            |
-| `loxtep_observe` | `list_deployments`                                                                                                 | read       | List deployment records (poll for status)                                                          |
+| `loxtep_observe` | `list_deployments`                                                                                                 | read       | Poll live status: **require** `instance_id` (plus `workflow_id` / `project_id`)                    |
 | `loxtep_observe` | `get_deployment`                                                                                                   | read       | Get a single deployment record by ID                                                               |
 | `loxtep_review`  | `list_pending`                                                                                                     | read       | SDK: `client.review.approvals.list_pending()`                                                      |
 | `loxtep_review`  | `resolve`                                                                                                          | write      | SDK: `client.review.approvals.approve()` / `.reject()`                                             |
