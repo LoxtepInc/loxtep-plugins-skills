@@ -163,6 +163,12 @@ Iceberg reads the catalog snapshot. The other records are not a second schema.
 | Workflow copy      | validation node `rules.schema`             | Copy taken at deploy. A later shape change reaches it on the next deploy                           |
 | Iceberg table      | instance storage                           | Built from the catalog snapshot. `schema.key` is sent as `identifier_fields`                       |
 
+`GET /dataproducts/dataproducts/{data_product_id}` returns `data.shape_readback`
+(REST only): bound Shape pin, effective schema, deployed revision, Iceberg
+identifier, and differences. MCP `get_data_product` does not; it reads the
+product row and never calls that handler. See
+[Check which Shape a product uses](../../../docs/concepts/shape-application-catalog-snapshot.md#check-which-shape-a-product-uses).
+
 `query_trigger.primary_key` is the field list a SQL trigger concatenates into
 `lx__id`. It does not set the product storage key.
 
