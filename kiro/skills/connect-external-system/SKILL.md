@@ -337,10 +337,14 @@ hostname policy; do not disable verification.
 
 MongoDB connection TLS/CA stay on the **org connector**. Workflow deploy can
 inherit that trust onto the connection without copying CA PEMs into workspace
-files. Per-instance source policy (CDC filters, `exclude_collections`, and
-similar) belongs on connection `configuration.source_settings`, not on connector
-credentials. Do not put `tls.ca`, URIs, or `custom_settings` in a
-source-settings overlay. See
+files. Connector forms may serialize unset optional transport fields as JSON
+null (`tls.ca`, `tlsCAFile`, `read_preference`, `socketTimeoutMS`). Deploy-time
+`inheritMongoConnectionTransport` treats those nulls as absent so the runtime
+schema sees omitted optional values, not JSON null. False TLS flags and actual
+trust values are kept. Per-instance source policy (CDC filters,
+`exclude_collections`, and similar) belongs on connection
+`configuration.source_settings`, not on connector credentials. Do not put
+`tls.ca`, URIs, or `custom_settings` in a source-settings overlay. See
 [`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
 A platform server release that includes that resolver is required before
 deploying a consuming definition.
@@ -610,10 +614,17 @@ the same field and must not disagree. Parent catalog polls use
 `ingestion_config.entity_loop.parent_poll.data_path` only for the parent
 response. That path does not replace the connection path.
 
-Send only the `configuration` keys you want to change. Omitted keys are kept. An
-explicit null removes that key. `configuration: { data_path: "$" }` keeps
-`base_url`, `url`, `headers`, and auth. A top-level `configuration: null` is
-rejected.
+On `update_trigger` / `update_target` / REST connection PUT, send only the
+`configuration` keys you want to change. Omitted keys are kept. An explicit null
+removes that key. `configuration: { data_path: "$" }` keeps `base_url`, `url`,
+`headers`, and auth. A top-level `configuration: null` is rejected.
+
+On `save_workflow_bundle`, a **complete** connection file (non-empty `key`,
+`name`, `type`, `status`, plus a `configuration` object) **replaces** saved
+`configuration`. Removed keys stay removed. Identity, `connector_id`,
+`credential_parameter_store_refs`, and omitted `ingestion_config` /
+`delivery_config` stay. A compose snippet that omits those identity fields still
+merges configuration (`{ ...prior, ...incoming }`), so omitted keys are kept.
 
 - Unset + array body → that array. Unset + object body →
   `DATA_PATH_REQUIRED_FOR_OBJECT_BODY` (set `` `$` `` for the whole object as
@@ -1005,8 +1016,11 @@ codes as read from the shipped handler, unverified against a live environment.
   Per-collection error rows may include `code`, `missing_segment`, and
   `connection_id` when HTTP record extraction fails (`DATA_PATH_*`). Set
   `configuration.data_path` or `ingestion_config.data_path` on the connection.
-  Those copies must match. Omitted configuration keys are kept; an explicit null
-  removes that key. Do not invent a `capture_samples` `data_path` argument.
+  Those copies must match. On `update_trigger` / `update_target` / REST PUT,
+  omitted configuration keys are kept; an explicit null removes that key. On
+  `save_workflow_bundle`, a complete connection file replaces saved
+  `configuration`; a compose snippet still merges. Do not invent a
+  `capture_samples` `data_path` argument.
 - **Private test on the API Lambda** — set `network_binding: customer_vpc` and
   use an instance whose runtimes stack has `connectors-private-512`.
 - **Warehouse bind** (Snowflake / Databricks table in place) is
@@ -1021,8 +1035,11 @@ codes as read from the shipped handler, unverified against a live environment.
   Omitted keys are kept. An explicit null removes that key.
   `configuration: { data_path: "$" }` keeps `base_url`, `url`, `headers`, and
   auth. Disagreeing copies fail the read and the deploy. `parent_poll.data_path`
-  is only the parent catalog. `save_workflow_bundle` still writes the connection
-  file as given.
+  is only the parent catalog. On `save_workflow_bundle`, a complete connection
+  file (non-empty `key`, `name`, `type`, `status`, plus a `configuration`
+  object) replaces saved `configuration` while keeping identity, `connector_id`,
+  `credential_parameter_store_refs`, and prior `ingestion_config` /
+  `delivery_config` when omitted. A compose snippet still merges.
 - No MCP `get_connector`; use `list_connectors` or SDK/REST GET.
 - No MCP for connector packages; REST
   `GET /dataproducts/connector-packages/{slug}`.
