@@ -37,25 +37,28 @@ organization level.
    `scd2` also needs `valid_from_field` and `valid_to_field`) on `definition`.
    On every `references_shape` field, set `reference_cardinality` to `one`,
    `zero_or_one`, `one_or_more`, or `zero_or_more`. A version update accepts
-   `fields`, `definition`, or `status`. Sending `fields` or `definition` on a
-   version that is not a draft is refused with
-   `Only a draft version's fields and definition can change`; open a new draft.
-   A status-only change is allowed: `draft` to `active`, `active` to
-   `deprecated`, and `deprecated` to `archived`. An update that omits `fields`,
-   `definition`, and `status` is rejected with
-   `fields, definition, or status is required`. `update_schema` writes that
-   exact `schema_version_id` and writes `description` onto the Shape summary.
-   `get_schema`, `list_schema_versions`, and `list_schemas` return that summary.
-   `patch_schema` edits the other summary fields (name, lifecycle, owner, and
-   alignment). A description-only `update_schema` leaves fields, concept
-   bindings, and the JSON Schema definition unchanged. `add_schema_version`
-   copies field concept bindings from the latest version onto the new one. A
-   field with the same name and type keeps `concept_id` and `concept_status`,
-   and `get_schema` on that version returns them. The field input has no
-   `concept_id` or `concept_status`, and leaving them out does not clear a
-   binding. A renamed field, or a field whose type changed, does not keep the
-   previous binding. A new field has none. **Meaning → Shapes** Binding and
-   **Edit shape** write the same fields.
+   `fields`, `definition`, or `status`.
+   `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`
+   refuses `fields` or `definition` on a non-draft version with HTTP 409
+   `Only a draft version's fields and definition can change; this version is <status>. Open a new draft.`
+   unless the only change is renaming misspelled JSON Schema keywords (for
+   example `additional_properties` to `additionalProperties`) on `definition`,
+   with no `fields` in the body. That spelling fix keeps the version id. A
+   status-only change is allowed: `draft` to `active`, `active` to `deprecated`,
+   and `deprecated` to `archived`. An update that omits `fields`, `definition`,
+   and `status` is rejected with `fields, definition, or status is required`.
+   `update_schema` writes that exact `schema_version_id` and writes
+   `description` onto the Shape summary. `get_schema`, `list_schema_versions`,
+   and `list_schemas` return that summary. `patch_schema` edits the other
+   summary fields (name, lifecycle, owner, and alignment). A description-only
+   `update_schema` leaves fields, concept bindings, and the JSON Schema
+   definition unchanged. `add_schema_version` copies field concept bindings from
+   the latest version onto the new one. A field with the same name and type
+   keeps `concept_id` and `concept_status`, and `get_schema` on that version
+   returns them. The field input has no `concept_id` or `concept_status`, and
+   leaving them out does not clear a binding. A renamed field, or a field whose
+   type changed, does not keep the previous binding. A new field has none.
+   **Meaning → Shapes** Binding and **Edit shape** write the same fields.
 2. `apply_schema` to pin the shape on a data product. Apply writes
    `data_product_schema_applications` and refreshes the catalog snapshot
    `data_products.schema`, including `schema.key` from `fields[].is_primary_key`
