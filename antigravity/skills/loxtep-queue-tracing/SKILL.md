@@ -360,6 +360,44 @@ not live captures.
   stopped (`no_upstream`, `source_history_not_enabled`, …). Retained queue
   events still need `read_queue_events`; trace only sees events in history.
 
+## Ranged trace events
+
+`GET /app/observe/trace/{queue_id}/events` is a separate read from
+`read_queue_events`.
+
+With `end` omitted, the route returns one Observe search page. Omitted `start`
+uses the default search window. `start=0` is the start of the queue.
+
+With both `start` and `end`, the body is `events`, `next`, `next_start`,
+`next_cursor`, `scan_incomplete`, and `range_complete`. `next`, `next_start`,
+and `next_cursor` are the same exclusive resume cursor: the last eid plus a
+space. A finished range sets those three to `null` and `range_complete` to
+`true`.
+
+`end` without `start` is HTTP 400 `start_required`. A malformed eid, or `end`
+before `start`, is HTTP 400 (`eid_path_timestamp_mismatch` or
+`range_end_before_start`) and does not call Observe. A page that is not an
+Observe search result is HTTP 502 `observe_search_shape_error`. A scan that
+stops with nothing collected is HTTP 503 `scan_incomplete`. Neither is an empty
+finished window. Events already collected before that stop are returned with
+`scan_incomplete: true` and the resume cursors set. Pass `next_cursor` unchanged
+as the next `start`.
+
+This route was checked against the handler and unit tests, not a live instance.
+Unverified against a running Observe bus.
+
+## `list_runtime_queues`
+
+`loxtep_observe` `list_runtime_queues` takes `instance_id` (UUID) and calls
+`GET /app/observe/queues` with `x-loxtep-instance-id`. The tool result is
+`instance_id` and `queues`, and `queues` is the route's `data` list. The route
+returns that same filtered list on `data` and `queues`. An empty list is `[]`. A
+body that is not a list, or a queue-list read that throws, is HTTP 502
+`QUEUE_LIST_LOOKUP_FAILED`. The route accepts `include_archived` and `archived`.
+This operation does not send those flags. See
+[HTTP error codes](../../../docs/api/HTTP_ERROR_CODES_REFERENCE.md). This call
+was not sent (unverified).
+
 ## `get_node_checkpoint`
 
 Read a node's source position with `loxtep_observe` operation
@@ -395,14 +433,15 @@ Example call shape (unverified):
 
 ## MCP operations used
 
-| Operation             | Facade             | Purpose                                   |
-| --------------------- | ------------------ | ----------------------------------------- |
-| `read_queue_events`   | `loxtep_observe`   | Read actual event payloads from any queue |
-| `trace_iceberg_event` | `loxtep_observe`   | Walk one event upstream over history      |
-| `get_queue_info`      | `loxtep_observe`   | Get queue metadata for a data product     |
-| `get_node_checkpoint` | `loxtep_observe`   | Read the node source checkpoint           |
-| `get_runtime_mapping` | `loxtep_build`     | Resolve deployed queue/bot names          |
-| `list_instances`      | `loxtep_workspace` | Confirm instance_id / status / type       |
+| Operation             | Facade             | Purpose                                              |
+| --------------------- | ------------------ | ---------------------------------------------------- |
+| `read_queue_events`   | `loxtep_observe`   | Read actual event payloads from any queue            |
+| `list_runtime_queues` | `loxtep_observe`   | List queues on one instance (`instance_id` required) |
+| `trace_iceberg_event` | `loxtep_observe`   | Walk one event upstream over history                 |
+| `get_queue_info`      | `loxtep_observe`   | Get queue metadata for a data product                |
+| `get_node_checkpoint` | `loxtep_observe`   | Read the node source checkpoint                      |
+| `get_runtime_mapping` | `loxtep_build`     | Resolve deployed queue/bot names                     |
+| `list_instances`      | `loxtep_workspace` | Confirm instance_id / status / type                  |
 
 ## Pitfalls
 
