@@ -228,10 +228,11 @@ An approval sits on an existing flow, after another node. The file needs `name`,
 node sets `upstream_entity_id` to the approval id, `upstream_entity_type` to
 `approvals`, and `upstream_label` to `"approved"`. One approved edge is enough.
 A rejected edge stays unset until someone adds it. An approval cannot be the
-head of the flow. `remove_files` may list `approvals/{id}.json`. New flows put
-that file in `save_workflow_bundle`. `patch_workflow_graph` is only for a small
-edit on a flow already open in Studio (`add_node` with
-`entity_type: "approvals"` and `connect_nodes_labeled` with label `approved`).
+head of the flow. `remove_files` may list `approvals/{id}.json` or
+`quality-rules/{quality_rule_id}.json`. New flows put that file in
+`save_workflow_bundle`. `patch_workflow_graph` is only for a small edit on a
+flow already open in Studio (`add_node` with `entity_type: "approvals"` and
+`connect_nodes_labeled` with label `approved`).
 
 When the project is **GitHub-attached**, the **repo is source of truth**: edit
 locally, commit, then sync to the Loxtep project (`save_workflow_bundle` and/or
@@ -675,8 +676,12 @@ silent drop. Preview (`loxtep_build` `preview_transform` and
 `POST /workflows/projects/{project_id}/preview/transformation`) returns those
 labelled refusals as `transformed_event: null` and
 `errors: [{ message, code, field }]` (REST HTTP 200) instead of a generic
-failure or 500. `explode_array` cannot zip parallel arrays: it splits one array
-field and copies the others whole.
+failure or 500. MCP `preview_transform` takes optional `instance_id` and, when
+`transform_config` is omitted, reads the saved node from that instance workspace
+(the same workspace `get_workflow_graph` reads). Omit `instance_id` to use the
+session or project binding; an ambiguous dedicated instance is refused. REST
+preview has no instance selection. `explode_array` cannot zip parallel arrays:
+it splits one array field and copies the others whole.
 
 **`explode_array`** — one event per element of a single array field. Set
 `operation_config.on_empty` (`drop` | `keep_original` | `error`); it is required
@@ -688,11 +693,12 @@ and has no default. Missing or unknown `on_empty` is refused at validation
 `keep_original`: the source event passes through unchanged. `error`: refused
 with `EMPTY_ARRAY` (event goes to the error path). A non-array `field` fails the
 event (`INVALID_TYPE`); it does not pass through with `errors[]`.
-`preview_transform` (same REST preview route): `drop` on empty →
-`transformed_events: []`, `event_count: 0`; `keep_original` → the source event
-as the one `transformed_events` item; `error`, `INVALID_TYPE`, and missing
-`on_empty` throw (`success: false`; REST 422). `TransformService` wraps those
-runtime `ExplodeArrayError` codes as `EXECUTION_ERROR`. Minimal config:
+`preview_transform` (MCP optional `instance_id`; REST preview has no instance
+selection): `drop` on empty → `transformed_events: []`, `event_count: 0`;
+`keep_original` → the source event as the one `transformed_events` item;
+`error`, `INVALID_TYPE`, and missing `on_empty` throw (`success: false`; REST
+422). `TransformService` wraps those runtime `ExplodeArrayError` codes as
+`EXECUTION_ERROR`. Minimal config:
 
 ```json
 {

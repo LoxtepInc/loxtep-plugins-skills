@@ -73,36 +73,48 @@ separate.
    full path stored on `metadata.field_glossary_map`). They are equal when you
    sent the full path. A unique bare name keeps that name as `accepted_path` and
    stores the full path as `materialized_path`. An apply with no extractable
-   field mapping still returns `field_bindings: []`. Retrying an applied
-   semantic-bindings revision rewrites `metadata.field_glossary_map` from the
-   field mappings when `base_definition_revision` is `any` or the current shape
-   revision, then returns those rows with `idempotent_replay: true`. A base that
-   is neither throws `stale_proposal` and writes nothing. The apply receipt is a
-   historical record and does not confirm the current glossary.
-   `get_definition_status` fails with code `glossary_bindings_not_effective`
-   when the current decision's paths are missing from
-   `metadata.field_glossary_map`, or when a non-empty decision's
-   `glossary_term_count` disagrees with the map. The message names the schema
-   version and the proposal to re-apply. Missing paths are named with the paths
-   still in the map. A count disagreement names the stored count and the
-   distinct path count. `GET /dataproducts/{data_product_id}` returns HTTP 409
-   with `error.details.code` `glossary_bindings_not_effective` for the same
-   check. `POST /semantic-layer/product-definition` with `"action": "apply"`
-   returns the same object in `data`. Approve and get do not add
-   `field_bindings`.
-9. `get_definition_status`. Read `stores`, `blockers`, and `readiness_checks`.
-   On `effective_shape.fields`, `required` is key presence from
-   `definition.required`, and `nullable` is whether the property value may be
-   null. They are independent. `identifier_present` means the applied shape
-   marked `is_primary_key`. `storage_key_present` means Iceberg can use the
-   catalog snapshot. When `blockers` include `storage_key_conflict`, a shape is
-   applied: `apply_definition_proposal` or `apply_schema` with matching keys.
-   When no shape is applied, `PUT /dataproducts/{id}` with a matching
-   `schema.key` is the only fix; MCP `update_data_product` does not.
-   `catalog_refresh` rewrites a stale snapshot from an already-applied shape; it
-   does not repair `DeclaredKeyConflictError`. Do not submit another shape for a
-   missing `schema.key`. Resume with `list_runs` and the stored procedure
-   context instead of repeating completed steps.
+   field mapping still returns `field_bindings: []`. Re-applying an
+   already-applied, accepted `product_semantic_bindings` revision does not
+   return the stored receipt as the glossary. When `base_definition_revision` is
+   `any` or the current shape revision, it rewrites
+   `metadata.field_glossary_map` from that proposal's `field_mappings` and
+   returns fresh `field_bindings` with `idempotent_replay: true`.
+   Classifications, field controls, identity, and `binding_inheritance` stay.
+   The stored apply receipt is left as history. A base that is neither throws
+   `stale_proposal` and writes nothing. Rematerialize with no usable
+   `field_bindings` throws `apply_failed`. Shape replay syncs the catalog
+   snapshot and does not add `field_bindings`. POST
+   `/semantic-layer/product-definition` with `"action": "apply"` returns the
+   same apply object in `data`. Approve and get do not add `field_bindings`.
+9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
+   `effective_glossary`. On `effective_shape.fields`, `required` and `nullable`
+   are set only for names in `definition.properties`. `required` is true when
+   that name is also in `definition.required` (the key must be present).
+   `nullable` is whether the property value may be null. They are independent. A
+   field already in `fields` but missing from `properties` keeps the stored
+   flags. `identifier_present` means the applied shape marked `is_primary_key`.
+   `storage_key_present` means Iceberg can use the catalog snapshot. When
+   `blockers` include `storage_key_conflict`, a shape is applied:
+   `apply_definition_proposal` or `apply_schema` with matching keys. When no
+   shape is applied, `PUT /dataproducts/{id}` with a matching `schema.key` is
+   the only fix; MCP `update_data_product` does not. `catalog_refresh` rewrites
+   a stale snapshot from an already-applied shape; it does not repair
+   `DeclaredKeyConflictError`. Do not submit another shape for a missing
+   `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`) has
+   `schema_version_id`, `semantic_proposal_id` (null when there is no current
+   decision), `effective_paths`, `accepted_paths`, `superseded_paths`, and
+   `path_exceptions`. Status fails with code `glossary_bindings_not_effective`
+   when a materialized or accepted path from the current same-revision decision
+   is missing from `metadata.field_glossary_map`, or when a recovered non-empty
+   decision's `glossary_term_count` disagrees with the map. The message names
+   the schema version, missing paths, paths still in the map, and the proposal
+   to re-apply. MCP returns `success: false`, `error` set to that message, and
+   `message` set to the code. `GET /dataproducts/dataproducts/{data_product_id}`
+   and `GET /semantic-layer/product-definition?data_product_id=` return HTTP 409
+   with `error.details.code` `glossary_bindings_not_effective`. POST has no
+   status action. Recovery: re-apply that named semantic proposal (step 8).
+   Resume with `list_runs` and the stored procedure context instead of repeating
+   completed steps.
 
 `list_definition_proposals` and `submit_semantic_bindings_proposal` take
 optional `project_id` and `instance_id`. Omitting both keeps organization scope.
@@ -187,8 +199,10 @@ requirement.
   null on a field with `required: false` is accepted. Definition status
   (`get_definition_status`, `run_definition_batch` with `action: status`,
   `GET /semantic-layer/product-definition?data_product_id=`) projects those
-  flags onto `effective_shape.fields[]`. `required` is true when the field name
-  is in `effective_shape.definition.required` (the key must be present).
+  flags onto `effective_shape.fields[]` only for names in
+  `definition.properties`. `required` is true when that name is also in
+  `effective_shape.definition.required` (the key must be present). A field
+  already in `fields` but missing from `properties` keeps the stored flags.
   `nullable` is true when the property schema admits null: `type` as a string or
   array that includes `null`, an `anyOf` / `oneOf` null branch, or a `const` /
   `enum` that includes null. Required and nullable are independent: a required
