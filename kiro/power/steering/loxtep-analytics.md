@@ -154,8 +154,11 @@ rebuild without explicit confirmation.
 rebuild signal. Treat these warehouse statuses as follows (none of them include
 recovery, and none are a rebuild signal):
 
-- `retryable` — transient metadata load (5xx / 408 / 429 / network). Retry the
-  query. Do not rebuild.
+- `retryable` — transient metadata load (5xx / 408 / 429 / network), or a
+  managed S3 Tables manifest GET HTTP 400 whose snapshot was superseded
+  (`The Iceberg snapshot for "<table>" advanced during the manifest read. Retry the query.`).
+  `executeWarehouseSql` classifies that superseded read only when exactly one
+  managed table is involved. Retry the query. Do not rebuild.
 - `unauthorized` — 401/403 on the S3 Tables metadata GET or `iceberg_scan`
   (`IcebergMetadataLoadAuthError`). The table itself was not checked. Do not
   rebuild.
