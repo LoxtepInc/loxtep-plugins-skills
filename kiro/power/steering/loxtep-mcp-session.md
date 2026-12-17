@@ -51,11 +51,17 @@ without relying on any private repo or source tree.
    **`bind_workspace`** (`project_id` and `instance_id`, both required) or with
    headers `X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id` on a call that also
    sends `Mcp-Session-Id`. Later calls omit those arguments and inherit the pin.
-   An explicit argument overrides the pin for that call. A partial pin, a header
-   that disagrees with the stored session, or another organization's project or
-   instance fails the call. Any instance in the organization that is not deleted
-   may be bound. Each instance holds its own copy of the project workspace. A
-   project in another organization is HTTP 403 `project_forbidden`
+   An explicit argument overrides the pin for that call. A project header
+   without an instance header fails the call
+   (`Workspace bind requires both X-Loxtep-Project-Id and X-Loxtep-Instance-Id. Refusing to guess the missing pin.`).
+   A lone `X-Loxtep-Instance-Id` is the platform request instance: it must be a
+   UUID, it is checked against the organization, and it does not set
+   `project_id`. A blank header fails. A non-UUID lone instance header fails
+   (`X-Loxtep-Instance-Id must be a UUID.`). A header that disagrees with the
+   stored session, or another organization's project or instance, fails the
+   call. Any instance in the organization that is not deleted may be bound. Each
+   instance holds its own copy of the project workspace. A project in another
+   organization is HTTP 403 `project_forbidden`
    (`Project is not in the authenticated organization`). An instance in another
    organization is HTTP 403 `instance_forbidden`
    (`Instance is not in the authenticated organization`). A missing project is
@@ -104,9 +110,15 @@ context. Keep approvals for connecting sources and promoting business meaning.
 tools there; do not bypass the org's publication policy.
 
 `streaming_only` does not list `loxtep_meaning`, `loxtep_package_review`,
-`loxtep_context`, or `loxtep_review`. If ListTools omits them, that is the org
-publication policy. Do not call them, and do not treat the omission as a broken
-client or a missing install.
+`loxtep_context`, or `loxtep_review`. It keeps `loxtep_session`,
+`loxtep_connect`, `loxtep_workspace`, `loxtep_build`, `loxtep_define`,
+`loxtep_query`, and `loxtep_observe`, and it drops `get_promotion_readiness`,
+`promote_data_product`, `get_lexicon`, `revise_semantic_bindings_proposal`,
+`submit_semantic_bindings_proposal`, `semantic_search`, `describe_graph`,
+`translate_sparql`, and `graph_traversal` from those facades. If ListTools omits
+a facade or one of those operations, that is the org publication policy. Do not
+call them, and do not treat the omission as a broken client or a missing
+install.
 
 ## Report a bug, improvement, or other feedback
 
