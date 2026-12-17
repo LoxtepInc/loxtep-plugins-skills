@@ -3,7 +3,8 @@ name: loxtep-sdk
 description:
   Bootstrap @loxtep/sdk in Node (auth, env, REST vs Loxtep streams), map MCP
   tools to SDK methods, including client.connect.connectors, and avoid mixing
-  JWT with IAM. Use when adding Loxtep SDK usage, queue readers/writers, or
+  JWT with IAM. Use when adding Loxtep SDK usage, queue readers/writers,
+  application SQL grants (query.grants, query.run, query.sql, client.table), or
   pairing MCP with runtime code. To report a product bug or improvement from
   this install, use report-product-issue.
 metadata:
@@ -188,7 +189,11 @@ Writer `transport_mode` is available in the Node and Python SDKs:
 
 The same setting is available in authored workflow entity JSON at
 `runtime_settings.event_writer.transport_mode` and from the CLI with
-`--transport-mode default|fast|volume`. Omitting it selects `default`.
+`--transport-mode default|fast|volume`. Omitting it selects `default`. On a
+transformation, that object also accepts `chunk_bytes`, `flush_ms`, and
+`sections_per_file` (each an integer, minimum 1). Unset `flush_ms` flushes once
+at the end of each run. Unset `chunk_bytes` and `sections_per_file` use the
+platform default.
 
 ### Cache invalidation
 
@@ -422,8 +427,9 @@ loxtep proposals reject <id>
 ```
 
 Do not accept a `vocabulary_term` without a definition. Confidence on the
-proposal is business-field detection score, not glossary quality. Details:
-**`loxtep-semantic-layer`** (Vocabulary agent proposals).
+proposal is business-field detection score, not glossary quality.
+`list_semantic_proposals` `page_size` maximum is 100. `list_terms` maximum
+stays 200. Details: **`loxtep-semantic-layer`** (Vocabulary agent proposals).
 
 ## An approval step on a flow
 
@@ -654,6 +660,61 @@ loxtep config export --from-data-product "<name_or_uuid>" --format json
 - **SDK:** typed REST + **Loxtep streams** (live queues / bus).
 - See shipped docs in `@loxtep/sdk`: `docs/sdk-pairing.md`,
   `docs/sdk-mcp-mapping.md`.
+
+## Application SQL (instance grants)
+
+`@loxtep/sdk` **0.15.14+** and Python `loxtep` **0.12.7+** (published on npm and
+PyPI). An **organization admin / super_admin human session** creates the grant
+(`api_tokens:create` + `analytics:execute`). The **application** calls with an
+**integration API token**. Do not use hosted MCP `execute_query` for this path.
+
+```ts
+await admin.query.grants({
+  operation: 'replace',
+  api_token_id,
+  instance_id,
+  policy: {
+    data_product_ids: [ordersProductId],
+    published: [
+      {
+        name: 'customer-orders',
+        sql: 'SELECT id, amount FROM orders WHERE customer_id = ? ORDER BY id',
+        cache_seconds: 15,
+      },
+    ],
+  },
+});
+
+const app = new LoxtepClient({
+  api_url,
+  instance_id,
+  auth: { type: 'api_token', token: process.env.LOXTEP_API_TOKEN! },
+});
+const page = await app.query.run('customer-orders', {
+  instance_id,
+  parameters: [customerId],
+  limit: 50,
+});
+```
+
+- `client.query.grants({ operation: 'get' | 'replace' | 'revoke', ... })` →
+  `POST /dataproducts/warehouse/grants`
+- `client.query.run(name, { instance_id, parameters, limit, offset })` →
+  published query on `POST /dataproducts/warehouse/application`
+- `client.query.sql(sql, options)` defaults to warehouse
+  (`POST /dataproducts/warehouse/execute`). Set `execution: 'instance'` for ad
+  hoc SQL on the grant (`allow_sql: true`).
+- `client.table(name, options).select().where().orderBy().limit().execute()`
+  compiles bound SQL. Python uses `order_by`. Instance table queries need
+  `allow_sql: true`.
+- Policy defaults: `allow_sql` false, `max_rows` 1000, `requests_per_minute` 60,
+  `timeout_ms` 15000, `cache_seconds` 0 (off; 1–300 to cache). Parameters do not
+  enforce row isolation. Current-state managed S3 Tables only.
+
+API tokens without `analytics:execute` that hit warehouse execute get 403
+`This API token requires an instance query grant`. Use `query.run` or instance
+execution. Guide: **Analytics & Advanced Workflows** → Let an application query
+an instance.
 
 ## Stream vs replay
 
