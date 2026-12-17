@@ -1193,6 +1193,23 @@ CLI (SDK): `loxtep bots register|list|get|update|deregister|reconcile`.
 
 Permissions: `instances:bots:write` / `instances:bots:read`.
 
+### Failure codes
+
+Custom-bot MCP tools keep a distinct `error_code` (copied to
+`error.details.code` on tools/call). Codes below are from unit tests, not live
+calls.
+
+| Condition | REST | MCP HTTP | `error_code` | Fix |
+| --- | --- | --- | --- | --- |
+| Expired or missing session | 401 | 401 (`unauthenticated`) | `session_expired` | Re-authenticate (`loxtep-auth`) |
+| Lacks `instances:bots:read` / `write` | 403 | 403 (`forbidden`) | `missing_grant` | Ask an admin for the grant |
+| AWS refused a call on the caller's behalf | 403 | 403 (`forbidden`) | `runtime_authorization_failed` | Check the instance cross-account role |
+| Bot id is not a BYOL custom bot (for example `bot:w-…-xfm-…`) | 422 | 400 (`validation`) | `unsupported_bot_type` | Do not call `update_custom_bot` / `loxtep bots` with `paused`. Pause a workflow-managed bot with `loxtep_observe` `save_bot` (`instances:update`) |
+
+`paused` on `update_custom_bot` / `loxtep bots update` applies only to BYOL
+custom bots. `get_custom_bot` refuses a workflow-managed id with
+`unsupported_bot_type` (not 404), before any registration or Observe call.
+
 <!-- BEGIN loxtep skill-scope (skill-package-v1) -->
 
 ## Agent-Scope Skill scope (`.loxtep/skills/loxtep-instances.yaml`)

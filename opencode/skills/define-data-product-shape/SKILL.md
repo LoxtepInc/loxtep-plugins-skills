@@ -97,9 +97,14 @@ separate.
    `/semantic-layer/product-definition` with `"action": "apply"` returns the
    same apply object in `data`. Approve and get do not add `field_bindings`.
 9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
-   `effective_glossary`. `identifier_present` means the applied shape marked
-   `is_primary_key`. `storage_key_present` means Iceberg can use the catalog
-   snapshot. When `blockers` include `storage_key_conflict`, a shape is applied:
+   `effective_glossary`. On `effective_shape.fields`, `required` and `nullable`
+   are set only for names in `definition.properties`. `required` is true when
+   that name is also in `definition.required` (the key must be present).
+   `nullable` is whether the property value may be null. They are independent. A
+   field already in `fields` but missing from `properties` keeps the stored
+   flags. `identifier_present` means the applied shape marked `is_primary_key`.
+   `storage_key_present` means Iceberg can use the catalog snapshot. When
+   `blockers` include `storage_key_conflict`, a shape is applied:
    `apply_definition_proposal` or `apply_schema` with matching keys. When no
    shape is applied, `PUT /dataproducts/{id}` with a matching `schema.key` is
    the only fix; MCP `update_data_product` does not. `catalog_refresh` rewrites
@@ -207,7 +212,22 @@ requirement.
   `["string","null"]`. Output-contract `ContractField.nullable` is optional.
   Omitted, a null required value is violation kind `missing`. `false` reports
   kind `null`. `true` accepts null. An absent required key is kind `missing`. A
-  null on a field with `required: false` is accepted.
+  null on a field with `required: false` is accepted. Definition status
+  (`get_definition_status`, `run_definition_batch` with `action: status`,
+  `GET /semantic-layer/product-definition?data_product_id=`) projects those
+  flags onto `effective_shape.fields[]` only for names in
+  `definition.properties`. `required` is true when that name is also in
+  `effective_shape.definition.required` (the key must be present). A field
+  already in `fields` but missing from `properties` keeps the stored flags.
+  `nullable` is true when the property schema admits null: `type` as a string or
+  array that includes `null`, an `anyOf` / `oneOf` null branch, or a `const` /
+  `enum` that includes null. Required and nullable are independent: a required
+  key may hold null. Properties in `definition.properties` that are not already
+  in `fields` are appended, with a type label such as `integer|null`. The stored
+  definition object is unchanged. Shape apply and canonical-shape materialize
+  persist the same flags. Inferred source shapes use the same summary. When a
+  field row includes `nullable`, it must be a boolean or apply/accept returns
+  HTTP 400 `nullable on field <name> must be a boolean`.
 - Identifiers: mark those fields `is_primary_key` on the **data-product schema**
   path (`data_products.schema`, including REST/MCP shape `fields[]` that apply
   writes onto that snapshot). JSON Schema snapshots still drop `is_primary_key`
