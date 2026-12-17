@@ -497,18 +497,18 @@ loxtep deploy
      MiB** byte budget (whichever first); that budget is not user-configurable.
      `write_concurrency` is an integer 1–32 (unset is **1** at delivery; save
      does not fill this default). Out of range is refused at save and throws at
-     delivery. Unset `pool_size` is **max(2, write_concurrency)**; an explicit
-     non-integer or a value smaller than `write_concurrency` throws at delivery
-     (not range-checked at save). Per-destination `primary_key` lanes keep
-     per-key order / last-write-wins; each lane commits on its own.
-     `column_bind_kinds` maps destination columns to `sql_array`, `json`, or
-     `scalar`. When set it is used on every batch and the catalog lookup is
-     skipped; unlisted columns bind as scalar; unset keeps the catalog lookup.
-     An invalid map is refused at save and throws at delivery. Optional
-     `source_operation_field` values are
-     `insert`/`backfill`/`update`/`replace`/`delete` (untagged = insert). The
-     field is stripped from SQL and is not allowed in `primary_key`. It requires
-     `write_mode` upsert, a `primary_key`, and no `column_mapping` /
+     delivery. Unset `pool_size`, or a value that is not a number, is **max(2,
+     write_concurrency)**; an explicit number that is not an integer, or a value
+     smaller than `write_concurrency`, throws at delivery (not range-checked at
+     save). Per-destination `primary_key` lanes keep per-key order /
+     last-write-wins; each lane commits on its own. `column_bind_kinds` maps
+     destination columns to `sql_array`, `json`, or `scalar`. When set it is
+     used on every batch and the catalog lookup is skipped; unlisted columns
+     bind as scalar; unset keeps the catalog lookup. An invalid map is refused
+     at save and throws at delivery. Optional `source_operation_field` values
+     are `insert`/`backfill`/`update`/`replace`/`delete` (untagged = insert).
+     The field is stripped from SQL and is not allowed in `primary_key`. It
+     requires `write_mode` upsert, a `primary_key`, and no `column_mapping` /
      `conflict_update` / `stale_guard_column` / `update_columns` (throws at
      delivery; save only checks a nonempty string). Tombstones delete;
      `update`/`replace` update then insert missing keys; other live rows insert
@@ -1576,8 +1576,9 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   of `insert_batch_size` outside 1–10000, including 0, is refused at save
   (`invalid_insert_batch_size`) and throws at delivery. `write_concurrency`
   outside 1–32 is refused at save and throws at delivery; unset is 1 at delivery
-  (save does not fill it). Unset `pool_size` is `max(2, write_concurrency)`;
-  invalid explicit `pool_size` throws at delivery only. Invalid
+  (save does not fill it). Unset `pool_size`, or a non-number, is
+  `max(2, write_concurrency)`; an explicit numeric non-integer or a value
+  smaller than `write_concurrency` throws at delivery only. Invalid
   `column_bind_kinds` is refused at save and throws at delivery.
   `source_operation_field` combination rules (upsert + primary_key, no mapping
   or custom update) throw at delivery; save only requires a nonempty string. A
