@@ -468,21 +468,45 @@ loxtep deploy
    - Tail: **Target** `connections/{id}.json` with `connector_id`,
      `connector_mode: "outbound"`, and write policy on **`delivery_config`**
      (`table` or alias `destination_table`, `write_mode`, upsert `primary_key`,
-     `insert_batch_size`, stream-read `batch_size`, `conflict_update`). Postgres
-     outbound does **not** read `dest_table` (that alias is for other
-     providers). Unset `insert_batch_size` defaults to **1000**; stream-read
-     `batch_size` is not applied to SQL INSERT chunking on this path.
-     Auth/transport stay on the org connector — do **not** put write-policy keys
-     under `configuration`. Omitted `write_mode` defaults to `upsert`. An
-     unrecognized `write_mode` is refused at save (`invalid_write_mode`, allowed
-     values `append`, `upsert`, `replace`) and throws at delivery — it does not
-     write rows. `insert_batch_size` is an integer from 1 to 10000. When it is
-     unset, save writes the documented default **1000**. A value outside that
-     range, including 0, is refused at save (`invalid_insert_batch_size`) and
-     throws at delivery. The same resolver serves the org-connector insert
-     action (`custom_settings.insert_batch_size`) and this Target. A per-call
+     `insert_batch_size`, stream-read `batch_size`, `conflict_update`, optional
+     `write_concurrency` / `pool_size`, optional `column_bind_kinds`, optional
+     `source_operation_field`). Postgres outbound does **not** read `dest_table`
+     (that alias is for other providers). Unset `insert_batch_size` defaults to
+     **1000**; stream-read `batch_size` is not applied to SQL INSERT chunking on
+     this path. INSERT statements are also capped at
+     `floor(65535 / column count)` rows. Auth/transport stay on the org
+     connector — do **not** put write-policy keys under `configuration`. Omitted
+     `write_mode` defaults to `upsert`. An unrecognized `write_mode` is refused
+     at save (`invalid_write_mode`, allowed values `append`, `upsert`,
+     `replace`) and throws at delivery — it does not write rows.
+     `insert_batch_size` is an integer from 1 to 10000. When it is unset, save
+     writes the documented default **1000**. A value outside that range,
+     including 0, is refused at save (`invalid_insert_batch_size`) and throws at
+     delivery. The same resolver serves the org-connector insert action
+     (`custom_settings.insert_batch_size`) and this Target. A per-call
      `options.batch_size` is an insert override with the same rules. Stream-read
-     `batch_size` is never the INSERT size.
+     `batch_size` is never the INSERT size. For a Postgres destination with
+     stream `batch_size` greater than 1, the reader also stops at a fixed **~2
+     MiB** byte budget (whichever first); that budget is not user-configurable.
+     `write_concurrency` is an integer 1–32 (unset is **1** at delivery; save
+     does not fill this default). Out of range is refused at save and throws at
+     delivery. Unset `pool_size` is **max(2, write_concurrency)**; an explicit
+     non-integer or a value smaller than `write_concurrency` throws at delivery
+     (not range-checked at save). Per-destination `primary_key` lanes keep
+     per-key order / last-write-wins; each lane commits on its own.
+     `column_bind_kinds` maps destination columns to `sql_array`, `json`, or
+     `scalar`. When set it is used on every batch and the catalog lookup is
+     skipped; unlisted columns bind as scalar; unset keeps the catalog lookup.
+     An invalid map is refused at save and throws at delivery. Optional
+     `source_operation_field` values are
+     `insert`/`backfill`/`update`/`replace`/`delete` (untagged = insert). The
+     field is stripped from SQL and is not allowed in `primary_key`. It requires
+     `write_mode` upsert, a `primary_key`, and no `column_mapping` /
+     `conflict_update` / `stale_guard_column` / `update_columns` (throws at
+     delivery; save only checks a nonempty string). Tombstones delete;
+     `update`/`replace` update then insert missing keys; other live rows insert
+     and refresh changed conflicts; a `delete` that still carries a live
+     document is written.
    - Optional transforms between head and Target. When present, the Target’s
      `upstream_entity_id` / `upstream_entity_type` must point at the last
      transform (not the trigger). Deploy registers source connections, then
@@ -1359,8 +1383,11 @@ lint (`get_entity_schemas` / `connection.json`) and at `save_workflow_bundle`:
 `ingestion_config.batch_size`, message
 `{who}: invalid batch_size {json}; expected an integer from 1 to 10000` (`who`
 is `connection <connection_id>` or `connection`). Unset or null still passes.
-Save range-checks only `ingestion_config.batch_size`, not
-`configuration.batch_size`.
+Save refuses `configuration.batch_size` outright
+(`assertNoWritePolicyKeysOnConfiguration`; use `ingestion_config.batch_size` or
+`delivery_config.batch_size`). Only `ingestion_config.batch_size` is
+range-checked at lint/save. Deploy range-checks `configuration.batch_size` only
+on bundles saved before that refusal.
 
 | Field                                             | Valid values                                          | What it controls                                                                                                       |
 | ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -1394,6 +1421,12 @@ a connection's top-level `runtime_settings`. CLI workflow scaffolds accept
 | Validation     | Top-level on `validations/{id}.json`                                                                                                                                                                                                                                                                                                                                                                                                                     | 300                | Shared runtimes segment resolvable: `connectors-256`. Otherwise `validation-handler`.                                                     |
 | Quality rule   | Top-level on `quality-rules/{id}.json`                                                                                                                                                                                                                                                                                                                                                                                                                   | 300                | Same as validation, except the legacy Lambda is `quality-rule-handler`.                                                                   |
 | Connection     | Batch: `ingestion_config.batch_size` (lint/save range-check). Save refuses `configuration.batch_size` (`assertNoWritePolicyKeysOnConfiguration`; use `ingestion_config.batch_size` or `delivery_config.batch_size`). Older saved bundles: deploy reads `configuration.batch_size` first (`connectionConfig.batch_size ?? nested?.batch_size`) and range-checks it. Memory: `ingestion_config.runtime_memory_mb` (same key on `configuration` also works) | 100                | Public: `connectors-256` when a shared segment is available; otherwise `connection-handler`. Customer VPC stays `connectors-private-512`. |
+
+A Postgres outbound Target with stream-read `delivery_config.batch_size` greater
+than 1 also ends a batch at a fixed **~2 MiB** byte budget (whichever first).
+That budget is not user-configurable. See the Postgres `delivery_config` keys
+above (`write_concurrency`, `pool_size`, `column_bind_kinds`,
+`source_operation_field`).
 
 Unset transformation memory is 1024 for `execute_code_function`,
 `derived_columns`, `concatenate_columns`, `explode_array`, `zip_arrays`,
@@ -1480,10 +1513,10 @@ Custom writes `"custom"`. Studio does not offer Memory on the query trigger.
 
 ### Deploy errors
 
-| Error                               | When                                                                                                       | Fix                                                                                                                                                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `InvalidNodeRuntimeTuningError`     | A field is **set** but not a valid value (e.g. `batch_size` 0 / 10001 / `"lots"`, `runtime_memory_mb` 999) | Omit the field or set a value from the table above. For `ingestion_config.batch_size`, lint/save raise `CONNECTION_FIELD_CONFLICT` first. Deploy still range-checks `configuration.batch_size` and any bundle saved before that save check. |
-| `NodeRuntimeTuningUnavailableError` | `runtime_memory_mb` is **set** (including 256 and `"custom"`) and the required runtime is absent           | Supply `organization_id` + `instance_id` (or `runtimes_stack_identifier`), or omit `runtime_memory_mb`. `"custom"` also needs the family override above.                                                                                    |
+| Error                               | When                                                                                                       | Fix                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `InvalidNodeRuntimeTuningError`     | A field is **set** but not a valid value (e.g. `batch_size` 0 / 10001 / `"lots"`, `runtime_memory_mb` 999) | Omit the field or set a value from the table above. For `ingestion_config.batch_size`, lint/save raise `CONNECTION_FIELD_CONFLICT` first. Save refuses `configuration.batch_size` outright. Deploy range-checks it only on bundles saved before that refusal. |
+| `NodeRuntimeTuningUnavailableError` | `runtime_memory_mb` is **set** (including 256 and `"custom"`) and the required runtime is absent           | Supply `organization_id` + `instance_id` (or `runtimes_stack_identifier`), or omit `runtime_memory_mb`. `"custom"` also needs the family override above.                                                                                                      |
 
 A connection throws `InvalidNodeRuntimeTuningError` for a set
 `runtime_memory_mb` that is not 256, 512, 1024, or 2048. `"custom"` is not this
@@ -1534,10 +1567,18 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `options.batch_size` is an insert override with the same rules. An
   unrecognized `write_mode` is refused at save and throws at delivery. A value
   of `insert_batch_size` outside 1–10000, including 0, is refused at save
-  (`invalid_insert_batch_size`) and throws at delivery. A connection
-  `ingestion_config.batch_size` outside 1–10000, including 0, is refused at lint
-  and at save (`CONNECTION_FIELD_CONFLICT`); unset or null still passes. Save
-  does not range-check `configuration.batch_size`; deploy still does.
+  (`invalid_insert_batch_size`) and throws at delivery. `write_concurrency`
+  outside 1–32 is refused at save and throws at delivery; unset is 1 at delivery
+  (save does not fill it). Unset `pool_size` is `max(2, write_concurrency)`;
+  invalid explicit `pool_size` throws at delivery only. Invalid
+  `column_bind_kinds` is refused at save and throws at delivery.
+  `source_operation_field` combination rules (upsert + primary_key, no mapping
+  or custom update) throw at delivery; save only requires a nonempty string. A
+  connection `ingestion_config.batch_size` outside 1–10000, including 0, is
+  refused at lint and at save (`CONNECTION_FIELD_CONFLICT`); unset or null still
+  passes. Save refuses `configuration.batch_size` outright
+  (`assertNoWritePolicyKeysOnConfiguration`). Deploy range-checks it only on
+  bundles saved before that refusal.
 - **`workflow_type: "consumption"`** — Removed. Use **`delivery`**.
 - **Copied `workflow_id` from another project** —
   `WORKFLOW_ID_OWNED_BY_OTHER_PROJECT`. Assign a new `workflow_id` and new
