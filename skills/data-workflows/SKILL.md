@@ -1360,9 +1360,11 @@ Omitting it selects `default`.
 ### Where to put the fields
 
 Put `runtime_settings.event_writer` (`transport_mode`, and the durable-mode
-flush fields `chunk_bytes`, `flush_ms`, `sections_per_file`) at the top level of
-`connections/{id}.json` or `transformations/{id}.json` — not under
-`configuration`. CLI workflow scaffolds accept
+flush fields `chunk_bytes`, `flush_ms`, `sections_per_file`) at the **top
+level** of `transformations/{id}.json`. On a connection, put the same object at
+`configuration.runtime_settings.event_writer` in `connections/{id}.json` —
+deploy flattens `configuration` into the runtime entity config and does not copy
+a connection's top-level `runtime_settings`. CLI workflow scaffolds accept
 `--transport-mode default|fast|volume`. MCP agents read the accepted shape from
 `get_entity_schemas`, then persist it with `save_workflow_bundle`.
 
