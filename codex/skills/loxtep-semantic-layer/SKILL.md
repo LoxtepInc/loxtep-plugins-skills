@@ -97,7 +97,7 @@ groups, not permission to bulk accept: definitions may conflict across sources.
 
 | Proposal type                                 | Current effect / required verification                                                                                                                                                                                                                                                                   |
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vocabulary_term`                             | Acceptance with a definition upserts an org term. Read it back and check aliases and definition; graph propagation is separate.                                                                                                                                                                          |
+| `vocabulary_term`                             | Acceptance with a definition upserts an org term, keeps the proposal's `term_uri`, and keeps one alias per system and path. Read it back and check `term_uri`, aliases, and definition; graph propagation is separate.                                                                                   |
 | `canonical_shape`                             | Acceptance creates/revises a shape and attempts specified product applications. Read the shape and check each intended product; inspect `materialization.status` and `failed_data_products`. A partial application is unfinished consumer work; retry using the saved `schema_id`.                       |
 | `type_binding` / `semantic_infer_ontology`    | Acceptance can write a product graph mapping. Inspect mapping and review state. Do not use this to bypass shape → concept alignment on a product with an applied shape.                                                                                                                                  |
 | `ontology_concept_mapping_proposal`           | Acceptance saves a shared concept, its reviewed property mappings, and class relationships. Read `get_ontology_concept` using the returned `concept_id`; inspect field mappings, review status and provenance. Product IDs are provenance; adoption is separate. Canonical targets require active packs. |
@@ -109,6 +109,12 @@ response. `false` means decision-only; missing means unverified. Even `true`
 does not prove every consumer was updated or that a product is Ready. Never
 invent an apply operation or bypass a required human review to compensate for a
 missing effect.
+
+If a term with the same key already exists, acceptance fills an empty `term_uri`
+and an empty definition, collapses duplicate stored aliases, and leaves a
+non-empty definition as stored. A different URI is refused (`term_uri_mismatch`,
+or `term_uri_id_mismatch` when another live term already owns that URI). A
+present but blank or non-string `term_uri` is `vocabulary_term_uri_invalid`.
 
 ### Map one field on an unapplied Shape
 
@@ -186,7 +192,12 @@ acceptance proves product readiness.
 1. Stage with `import_semantic_bundle` / `save_semantic_package` /
    `import_external_semantic_package` (default is stage, not deploy). Check the
    result first (counts, what was left out, disagreements) and summarise it for
-   the person. Save the package only on their yes.
+   the person. Save the package only on their yes. A term artifact whose
+   `term_uri` conflicts with a live term (`term_uri_mismatch` when the same key
+   already has a different non-empty URI, `term_uri_id_mismatch` when another
+   live term owns that URI): with `dry_run`, a restored identity clash lands in
+   `errors[]` with its planner message; without `dry_run`, when apply runs the
+   whole apply transaction fails. Default stage does not apply.
 2. Show the plain-language `summary` and `review_url` from the stage result to
    the user (works in every MCP host).
 3. Optionally call **`loxtep_package_review`** with
