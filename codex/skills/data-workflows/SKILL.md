@@ -473,9 +473,9 @@ loxtep deploy
 4. Compose delivery bundle locally under `workflows/{workflow_id}/`:
    - `workflow.json` with `"workflow_type": "delivery"`
    - Head: a **`data-product-trigger`** connection that references the published
-     product (`source_data_product_id` / name). Do **not** put a `data-products`
-     entity at the head — that would take ownership of the publisher's product
-     node.
+     product (`source_data_product_id`: data product id (UUID); a name is
+     rejected). Do **not** put a `data-products` entity at the head — that would
+     take ownership of the publisher's product node.
    - Tail: **Target** `connections/{id}.json` with `connector_id`,
      `connector_mode: "outbound"`, and write policy on **`delivery_config`**
      (`table` or alias `destination_table`, `write_mode`, upsert `primary_key`,
@@ -642,10 +642,10 @@ Canonical reference:
 
 **Required configuration (trigger connection only):**
 
-| Field                                  | Required | Notes                                 |
-| -------------------------------------- | -------- | ------------------------------------- |
-| `type` / `connector_type`              | yes      | `data-product-trigger`                |
-| `configuration.source_data_product_id` | yes      | UUID or name of upstream data product |
+| Field                                  | Required | Notes                                      |
+| -------------------------------------- | -------- | ------------------------------------------ |
+| `type` / `connector_type`              | yes      | `data-product-trigger`                     |
+| `configuration.source_data_product_id` | yes      | data product id (UUID); a name is rejected |
 
 **Anti-patterns (do not use):**
 

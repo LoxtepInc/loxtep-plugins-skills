@@ -92,7 +92,15 @@ organization level.
    optional `assignee_user_id`, `reopen_policy` `on_threshold` | `on_recurrence`
    | `never`). Invalid `inbox_task` is rejected. See
    [Quality & Governance](../../../platform-frontend/src/content/docs/guides/quality-rules.mdx).
-3. `test_quality_rule` before enabling in production.
+3. `test_quality_rule` takes `quality_rule_id` only (no product filter). It
+   reads the rule from `data_quality_rules` for the caller's organization and
+   evaluates it against the latest live `quality_metrics` measurement for that
+   rule's `data_product_id` (matched by `rule_id` or `metadata.rule_key`, never
+   `metric_type` or `rule_name`). It returns `passed` (`score >= threshold`),
+   `failed` (`score < threshold`), or `missing_measurement` when no live
+   measurement exists yet or the rule is not product-owned (Council/domain
+   rules). It does not dry-run sample records before deployment — deploy the
+   `quality-rules/{id}.json` evaluator node and let live data flow first.
 
 Catalog rules are definitions, not runtime evaluators. To measure them on live
 data, the workflow that produces the data product must include and deploy one
