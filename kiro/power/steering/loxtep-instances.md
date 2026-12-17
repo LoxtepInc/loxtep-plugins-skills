@@ -110,16 +110,16 @@ Pass **flat** fields (not nested `instance_config`) — the platform maps them.
 
 | `instance_type`   | Meaning                                          | Create requirements                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`shared`**      | Default **free-tier playground** (multi-tenant). | Omit `plan_id` or send **`free`**. Paid **`starter`** is also shared. Never send managed or self-hosted plan IDs. Do not send role or secret coordinates.                                                                                                                                                                                                                                                                                                                    |
-| **`managed`**     | Paid **dedicated** bus operated by Loxtep.       | **`growth`/`scale`**. Same-account managed omits `cross_account_role_arn` and stays on platform credentials. A customer role ARN (not `ObserveProxyRole`) uses the same registered-account meter and bus check as self-hosted create (empty meter and bus fall back to the entry `arn`; a one-sided gap is **400** `missing_tier_role`; both stored copies them). Provisioning writes secret and proxy-role ARNs.                                                            |
-| **`self-hosted`** | Customer-operated dedicated bus in customer AWS. | **`sh_core`/`sh_production`/`sh_scale`** and **`connection_details.observe_api.cross_account_role_arn`** (deployment role `RoleArn`). Create copies recorded meter, bus, and workflow ARNs when both meter and bus are stored. When both are empty, create uses the entry `arn` for meter, bus, and workflow (stored `workflow_deploy_role_arn` if present). Exactly one of meter or bus stored is **400** `missing_tier_role`. Loxtep license pricing excludes AWS charges. |
+| **`shared`**      | Default **free-tier playground** (multi-tenant). | Omit `plan_id` or send **`free`**. Paid **`stack_fee`** is also valid on shared (`validatePlanInstanceTypePair`). Never send self-hosted plan IDs. Do not send role or secret coordinates. Prices: `docs/pricing.md`.                                                                                                                                                                                                                                                                                                                    |
+| **`managed`**     | Paid **dedicated** bus operated by Loxtep.       | **`stack_fee`** (also valid on shared). Same-account managed omits `cross_account_role_arn` and stays on platform credentials. A customer role ARN (not `ObserveProxyRole`) uses the same registered-account meter and bus check as self-hosted create (empty meter and bus fall back to the entry `arn`; a one-sided gap is **400** `missing_tier_role`; both stored copies them). Provisioning writes secret and proxy-role ARNs.                                                            |
+| **`self-hosted`** | Customer-operated dedicated bus in customer AWS. | **`sh_stack_fee`** (self-hosted only) and **`connection_details.observe_api.cross_account_role_arn`** (deployment role `RoleArn`). Create copies recorded meter, bus, and workflow ARNs when both meter and bus are stored. When both are empty, create uses the entry `arn` for meter, bus, and workflow (stored `workflow_deploy_role_arn` if present). Exactly one of meter or bus stored is **400** `missing_tier_role`. The customer pays AWS for the stack. |
 
 ### Field summary
 
 | Field                             | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`, `region`, `instance_type` | Required.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `plan_id`                         | Top-level only. `free`/`starter` for shared; `growth`/`scale` for managed; `sh_core`/`sh_production`/`sh_scale` for self-hosted. Do not send plan fields under `metadata`.                                                                                                                                                                                                                                                                                                                                                                  |
+| `plan_id`                         | Top-level only. New instances: `free` (shared), `stack_fee` (shared or managed), `sh_stack_fee` (self-hosted). Legacy credit ids (`starter`, `growth`, `managed_pro`, `scale`, `scale_plus`, `max`, `sh_starter`, `sh_core`, `sh_production`, `sh_scale`, `sh_scale_plus`) stay resolvable for existing subscriptions and are not listed. `sh_enterprise` is contact-sales. Do not send plan fields under `metadata`. See `docs/pricing.md`.                                                                                                                                                                                                                                  |
 | `connection_details`              | **Self-hosted:** nested `observe_api` with `cross_account_role_arn` required. **Managed:** omit for same-account; send a customer role ARN only for remote-account managed. Do not send `meter_role_arn`, `bus_lifecycle_role_arn`, or `workflow_deploy_role_arn` on create (`observe_api` is `.strict()`). `rstreams_secret_arn`, `rstreams_auth_arn`, and `code_bucket` are written by provisioning; callers do not send them. Namespace, `api_url`, and `stack_id` are always server-derived. Sending `observe_proxy_role_arn` is a 400. |
 
 ### Correct examples
@@ -135,8 +135,8 @@ Pass **flat** fields (not nested `instance_config`) — the platform maps them.
 }
 ```
 
-**Paid Growth (managed, same-account)** — omit `cross_account_role_arn`; the bus
-runs in the Loxtep control-plane account:
+**Paid `stack_fee` (managed, same-account)** — omit `cross_account_role_arn`;
+the bus runs in the Loxtep control-plane account:
 
 ```json
 {
@@ -144,12 +144,12 @@ runs in the Loxtep control-plane account:
   "name": "Production mesh",
   "region": "us-east-1",
   "instance_type": "managed",
-  "plan_id": "growth"
+  "plan_id": "stack_fee"
 }
 ```
 
-**Paid Growth (managed, remote customer account)** — same observe_api role shape
-as self-hosted after `register_infrastructure`:
+**Paid `stack_fee` (managed, remote customer account)** — same observe_api role
+shape as self-hosted after `register_infrastructure`:
 
 ```json
 {
@@ -157,7 +157,7 @@ as self-hosted after `register_infrastructure`:
   "name": "Production mesh",
   "region": "us-east-1",
   "instance_type": "managed",
-  "plan_id": "growth",
+  "plan_id": "stack_fee",
   "connection_details": {
     "observe_api": {
       "cross_account_role_arn": "arn:aws:iam::123456789012:role/LoxtepCrossAccountDeploymentRole"
@@ -172,7 +172,7 @@ as self-hosted after `register_infrastructure`:
 `_core/src/validation/organizations-instances-post.ts`):
 
 - `name`, `region`, `instance_type: "self-hosted"`
-- `plan_id`: `sh_core`, `sh_production`, or `sh_scale`
+- `plan_id`: `sh_stack_fee` for new instances (legacy self-hosted credit ids stay resolvable for existing subscriptions)
 - `connection_details.observe_api.cross_account_role_arn` — the deployment role
   `RoleArn` for the AWS account this instance runs in. Self-hosted create
   matches a registered account whose `arn` or `bus_lifecycle_role_arn` equals
@@ -199,7 +199,7 @@ as self-hosted after `register_infrastructure`:
   "name": "Customer VPC mesh",
   "region": "us-east-1",
   "instance_type": "self-hosted",
-  "plan_id": "sh_production",
+  "plan_id": "sh_stack_fee",
   "connection_details": {
     "observe_api": {
       "cross_account_role_arn": "arn:aws:iam::123456789012:role/LoxtepCrossAccountDeploymentRole"
@@ -889,7 +889,7 @@ production instance sends the production ARN:
   "name": "Production mesh",
   "region": "us-east-1",
   "instance_type": "self-hosted",
-  "plan_id": "sh_production",
+  "plan_id": "sh_stack_fee",
   "connection_details": {
     "observe_api": {
       "cross_account_role_arn": "arn:aws:iam::987654321098:role/LoxtepCrossAccountDeploymentRole"
@@ -987,7 +987,7 @@ At create:
   "name": "<name>",
   "region": "<region>",
   "instance_type": "self-hosted",
-  "plan_id": "sh_production",
+  "plan_id": "sh_stack_fee",
   "connection_details": {
     "observe_api": {
       "cross_account_role_arn": "arn:aws:iam::123456789012:role/LoxtepCrossAccountDeploymentRole"
@@ -1042,7 +1042,7 @@ Same fields on other surfaces (permission `instances:update` /
 
 ```ts
 await client.workspace.instances.create({
-  name, region, instance_type: 'self-hosted', plan_id: 'sh_production',
+  name, region, instance_type: 'self-hosted', plan_id: 'sh_stack_fee',
   connection_details: { observe_api: { cross_account_role_arn }, connector_vpc: { subnet_ids: [...], security_group_id } },
 });
 await client.workspace.instances.update(instanceId, {
@@ -1053,7 +1053,7 @@ await client.workspace.instances.redeploy_runtimes(instanceId);
 
 ```bash
 loxtep instances create --name <n> --region <region> --type self-hosted \
-  --plan sh_production --cross-account-role-arn <arn> \
+  --plan-id sh_stack_fee --cross-account-role-arn <arn> \
   --rstreams-secret-arn <arn> --rstreams-auth-arn <arn> \
   --subnet-id subnet-<az1> --subnet-id-2 subnet-<az2> --security-group-id sg-<id>
 loxtep instances update <instance_id> \
