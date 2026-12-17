@@ -282,7 +282,7 @@ key parameters.
 | `delete_quality_rule` | organization | `quality_rule_id` | — |
 | `list_quality_rules` | organization | — | `domain_id` |
 | `get_quality_rule` | organization | `quality_rule_id` | — |
-| `test_quality_rule` | organization | `quality_rule_id`, `sample` | — |
+| `test_quality_rule` | organization | `quality_rule_id` | — |
 | `request_quality_rule_suggestions` | organization | — | — |
 | `get_quality_rule_suggestions` | organization | — | — |
 | `decide_quality_rule_suggestion` | organization | — | — |
