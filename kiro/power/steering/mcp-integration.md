@@ -68,8 +68,14 @@ operations may accept optional `domain_id`. Orient first with `loxtep_session` â
 `get_current_user`, then `get_platform_model`. Pin the session with
 `bind_workspace` (both `project_id` and `instance_id`) or headers
 `X-Loxtep-Project-Id` and `X-Loxtep-Instance-Id`. Omitted pins inherit that
-bind. An explicit argument overrides it. A partial pin, a disagreement with the
-stored session, or another organization's project or instance fails the call.
+bind. An explicit argument overrides it. A project header without an instance
+header fails the call
+(`Workspace bind requires both X-Loxtep-Project-Id and X-Loxtep-Instance-Id. Refusing to guess the missing pin.`).
+A lone `X-Loxtep-Instance-Id` is the platform request instance: it must be a
+UUID, it is checked against the organization, and it does not set `project_id`.
+A blank header fails. A non-UUID lone instance header fails
+(`X-Loxtep-Instance-Id must be a UUID.`). A header that disagrees with the
+stored session, or another organization's project or instance, fails the call.
 Any instance in the organization that is not deleted may be bound. Each instance
 holds its own copy of the project workspace. A project in another organization
 is HTTP 403 `project_forbidden`

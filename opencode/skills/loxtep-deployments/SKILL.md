@@ -185,6 +185,19 @@ runtime binding rows) and **fails closed** when a product declares siblings but
 omits the target env (no silent catalog sibling). A product with no
 `sibling_environments` keeps the legacy catalog path.
 
+**Cross-environment consumption:** A consumer (for example a
+data-product-trigger) whose instance `environment_key` differs from the only
+catalog row of the upstream product, with no catalog sibling for the target env,
+fails closed with `Cross-environment consumption blocked` — unless
+`data_product_runtime_bindings` already holds a binding with a queue for that
+catalog row on that exact consuming instance. Then deploy succeeds: it attaches
+to that existing queue; the queue and checkpoints are not replaced; no catalog
+row is created or written. Without that binding it still fails closed. To
+remediate, declare a target-env catalog sibling for the same `logical_key` with
+a `runtime_slots[]` entry (`environment_key` of the target env, `queue_name` =
+the existing queue), deploy that sibling first, then redeploy the consumer. An
+explicit `source_instance_id` in another environment is still blocked.
+
 **Composable delivery-grant overlays (#4880):** Declare per-env destinations as
 `destination_overlays[]` on each grant (prefer `environment_key`; optional
 `instance_id` for geo) and/or `.loxtep/delivery-grant-instance-overlays.json`.
@@ -216,7 +229,9 @@ instance’s `metadata.environment_key` (HTTP 409 `environment_key_mismatch`),
 when required connection bindings, data-product runtime slots, declared catalog
 sibling environments, declared delivery-grant destination overlays, or declared
 webhook ingress bindings are missing for the target instance, or when product /
-binding `environment_key` disagrees with the instance.
+binding `environment_key` disagrees with the instance — except the
+already-applied runtime-binding case under **Cross-environment consumption**
+above.
 
 ## When to use
 
@@ -452,7 +467,23 @@ not reverse persisted schema or data changes.
   `GET /workflows/deployments` with `project_id`, `instance_id`, and `page_size`
   and no `status` filter (`useDeploymentsQuery` → `deploymentsApi.list` in
   `DeploymentStatusWidget`, `FlowsList`, and `FlowStatusChip`), so that read
-  checks every pending or in_progress row for that project and instance. If that
+  checks every pending or in_progress row for that project and instance. REST
+  `POST /workflows/deployments` (and MCP `deploy_workflow` when
+  `expected_workspace_revision` is set) also applies this never-started check to
+  each matching `pending` or `in_progress` row for that `project_id` and target
+  `instance_id` (same `configuration.workflow_id`, not deleted) before refusing
+  a new deploy. A stale never-started row is stored as `failed` with
+  `failure_reason` `never_started_pending`, then the new deploy is accepted. A
+  live row in that scope still returns error code `DEPLOYMENT_IN_PROGRESS`. The
+  message is
+  `A deployment is already in progress for this workflow (<deployment_id>)`.
+  `error.details` holds `deployment_id`, `status`, `instance_id`, and
+  `project_id`. Poll that `deployment_id`. MCP `deploy_workflow` with
+  `force_redeploy` false and no `expected_workspace_revision` does not reach
+  this POST check: it returns the existing row's `deployment_id` as a success
+  response ("already in progress") and does not fail stale never-started rows.
+  `force_redeploy` skips the conflict guard. `deploy_project`
+  (`POST /workflows/projects/{id}/deploy`) does not use this guard. If that
   queued event is processed later, the processor may still overwrite the row.
 - When the deployment bot gets several requests for the same workflow and
   instance in one batch, it keeps the newest and marks each older minted row
@@ -471,7 +502,7 @@ not reverse persisted schema or data changes.
   longer an expected race. Report it as a platform fault. The backoff-then-stop
   rule above still applies.
 - Never call `deploy_workflow` again for a workflow while a deployment for it is
-  `pending` or `in_progress`.
+  `pending` or `in_progress` on that instance.
 - Always pass full UUIDs to `get_deployment` and other ops — never truncated
   prefixes like `0a9e627d`.
 
@@ -514,9 +545,16 @@ not reverse persisted schema or data changes.
   `data-workflows` Agent-Scope Skill. This Agent-Scope Skill handles
   _deployment_ of authored workflows.
 - **`force_redeploy`** lets `deploy_workflow` or `deploy_project` start while a
-  deployment for that workflow is still `pending` or `in_progress`. Without it,
-  the call returns that a deployment is already in progress. The deploy path
-  does not consult this flag when it uploads code.
+  deployment for that workflow is still `pending` or `in_progress` on the target
+  instance. The conflict is per workflow on that instance; a pending or
+  in_progress deployment of the same workflow on another instance does not
+  block. Without it, REST `POST /workflows/deployments` returns error code
+  `DEPLOYMENT_IN_PROGRESS`. The message is
+  `A deployment is already in progress for this workflow (<deployment_id>)`.
+  `error.details` holds `deployment_id`, `status`, `instance_id`, and
+  `project_id`. Poll that `deployment_id`. `force_redeploy` skips this guard.
+  `deploy_project` does not use this workflow-on-instance conflict check. The
+  deploy path does not consult this flag when it uploads code.
 - **`skip_validation`** on `deploy_workflow` bypasses pre-deploy validation
   (graph completeness, connection tests). Use only for known-good redeployments.
 - **Status values:** `deploy_workflow` returns status `requested`.
