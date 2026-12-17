@@ -483,6 +483,14 @@ is terms, shapes, ontology graph types, namespace mappings, and packs.
   when an org thesaurus row shares the glossary canonical key, is not linked to
   that glossary term, and either the definitions differ or the row is linked to
   a different glossary term. The message names both ids and the canonical key.
+- **Conflicting ontology identity:** `list_ontology_concepts` omits both live
+  nodes that share a concept id or URI when a published field disagrees, and
+  reports them in `identity_conflicts`. `get_ontology_concept` returns **409**
+  for that id. `export_semantic_bundle` with ontology included returns **400**
+  while any conflict exists. Dry-run
+  `POST /semantic-layer/migrations/ontology-vocabulary-repair` first (permission
+  `ontology:create`), then send `resolutions[].keep_node_id`. See
+  `docs/concepts/ontology-api-vs-meaning-surfaces.md`.
 - **Field terms are not ontology concepts.** `scheme: field` is for vocabulary /
   correlation keys. Do not expect those terms on the ontology canvas.
 - **High confidence is not enough to auto-accept on connect.** On the semantic

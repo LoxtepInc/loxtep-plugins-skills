@@ -999,7 +999,7 @@ omitted. That default is a convenience, not a closed vocabulary.
 - `workflow_id` (required) — UUID of the specific workflow to deploy.
 - `instance_id` (required) — UUID of the target runtime instance.
 - `force_redeploy` (optional, default `false`) — Override an existing
-  in-progress deployment for this workflow.
+  in-progress deployment for this workflow on the target instance.
 - `skip_validation` (optional, default `false`) — Skip code bundle validation
   (use during development only).
 
@@ -1066,7 +1066,15 @@ and queue to target:
    to the latest deployment row only, then reports the deploy as failed. A
    LeoCron bot (`sweep-never-started-deployments`, every 5 minutes) also marks
    those stale rows without a poll. Poll paths still apply the same check on
-   read.
+   read. REST `POST /workflows/deployments` (and MCP `deploy_workflow` when
+   `expected_workspace_revision` is set) also applies that never-started check
+   to conflicting `pending` or `in_progress` rows for this workflow on the
+   target instance, then accepts the new deploy. A live row in that scope
+   returns error code `DEPLOYMENT_IN_PROGRESS` with the blocking
+   `deployment_id`. MCP `deploy_workflow` with `force_redeploy` false and no
+   `expected_workspace_revision` returns the existing row as already in progress
+   and does not fail stale never-started rows. A pending or in_progress
+   deployment of the same workflow on another instance does not block.
 5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
    returns the deployed bot ID and queue names
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
@@ -1153,7 +1161,7 @@ Notes:
 | 2    | Which org?                                  | `loxtep_session`   | `get_current_organization`                                                                                                                                                                                                        | organization                                    | —                                                                                                                                        |
 | 3    | List/create/update/delete projects + status | `loxtep_workspace` | `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `get_project_workspace_status`, `list_project_changes`, `plan_project_materialization`                                                      | organization                                    | `name`, `instance_id` when two or more dedicated instances exist, ids, materialization_plan                                              |
 | 4    | Templates                                   | `loxtep_connect`   | `list_templates`, `get_template`, `apply_template`                                                                                                                                                                                | organization / **project** for `apply_template` | `apply_template`: `project_id`, `template_type`, `template_slug`                                                                         |
-| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle` also takes optional `instance_id`                                                                   |
+| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle` and `preview_transform` also take optional `instance_id`                                            |
 | 6    | Existing Trigger/Target connections         | `loxtep_build`     | `list_triggers`/`list_targets`, `get_*`, `update_*`, `delete_*`, `test_*`                                                                                                                                                         | **project**                                     | `project_id` — new tails via bundle, not create\_\* ops                                                                                  |
 | 7    | Data products (inspect/update after deploy) | `loxtep_build`     | `list_data_products`, `get_data_product`, `get_lexicon`, `update_data_product`, `delete_data_product`                                                                                                                             | **project** or org per op                       | **Do not** `create_data_product` — author via bundle `data-products/{id}.json`                                                           |
 | 8    | Delivery (outbound)                         | `loxtep_build`     | `get_entity_schemas` (`pattern: "delivery"`), `save_workflow_bundle`, `list_workflows`, `list_delivery_grants` / `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant`, `deploy_workflow`                        | **project** (grants list/get are org-scoped)    | DPT head + Target `connections/{id}.json` + `connector_id` + `delivery_config`; grant before deploy; list workflows via `list_workflows` |
@@ -1302,11 +1310,13 @@ Set these on the **entity JSON** (bundle file), then `save_workflow_bundle` →
 `deploy_workflow`. `get_entity_schemas` lists the same fields. A set value that
 deploy cannot honor **fails the deploy** — it does not warn and default.
 
-| Field                                          | Valid values                                          | What it controls                       |
-| ---------------------------------------------- | ----------------------------------------------------- | -------------------------------------- |
-| `runtime_settings.event_writer.transport_mode` | `default`, `fast`, `volume`                           | Event output and error write transport |
-| `batch_size`                                   | integer **1–10000**                                   | Events per runtime handler call        |
-| `runtime_memory_mb`                            | **256**, **512**, **1024**, **2048**, or **`custom`** | Runtime memory tier                    |
+| Field                                             | Valid values                                          | What it controls                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `runtime_settings.event_writer.transport_mode`    | `default`, `fast`, `volume`                           | Event output and error write transport                                                 |
+| `runtime_settings.event_writer.flush_ms`          | integer, minimum 1                                    | Durable-mode flush interval in milliseconds. Unset flushes once at the end of each run |
+| `runtime_settings.event_writer.sections_per_file` | integer, minimum 1                                    | Durable-mode sections per file. Unset uses the platform default                        |
+| `batch_size`                                      | integer **1–10000**                                   | Events per runtime handler call                                                        |
+| `runtime_memory_mb`                               | **256**, **512**, **1024**, **2048**, or **`custom`** | Runtime memory tier                                                                    |
 
 Transport modes have deliberate tradeoffs: `default` is durable, balanced, and
 recommended; `fast` has the lowest latency but may cost more; `volume` is for
