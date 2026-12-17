@@ -56,9 +56,12 @@ separate.
    applied revision. Leave the earlier proposal as it is. Revise does not apply
    the proposal.
 6. `apply_definition_proposal`. The response includes `catalog_snapshot`.
-   `schema.key` there is the storage key. Retrying an applied revision rewrites
-   that snapshot and does not create another shape. A shape apply does not
-   include `field_bindings`.
+   `schema.key` there is the storage key. The version this product pins is
+   published with `status` `active` on `domain_schema_versions`. Other versions
+   and other products keep their status and pins. A version label that cannot be
+   published throws, and the pin is not written. Retrying an applied revision
+   rewrites that snapshot and does not create another shape. A shape apply does
+   not include `field_bindings`.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings. Semantic bindings do not write `schema.key`. Map
    each field with its full Shape path (`patch_context.account_key`,
@@ -70,10 +73,23 @@ separate.
    full path stored on `metadata.field_glossary_map`). They are equal when you
    sent the full path. A unique bare name keeps that name as `accepted_path` and
    stores the full path as `materialized_path`. An apply with no extractable
-   field mapping still returns `field_bindings: []`. Retrying that applied
-   revision returns the stored rows and `idempotent_replay: true`.
-   `POST /semantic-layer/product-definition` with `"action": "apply"` returns
-   the same object in `data`. Approve and get do not add `field_bindings`.
+   field mapping still returns `field_bindings: []`. Retrying an applied
+   semantic-bindings revision rewrites `metadata.field_glossary_map` from the
+   field mappings when `base_definition_revision` is `any` or the current shape
+   revision, then returns those rows with `idempotent_replay: true`. A base that
+   is neither throws `stale_proposal` and writes nothing. The apply receipt is a
+   historical record and does not confirm the current glossary.
+   `get_definition_status` fails with code `glossary_bindings_not_effective`
+   when the current decision's paths are missing from
+   `metadata.field_glossary_map`, or when a non-empty decision's
+   `glossary_term_count` disagrees with the map. The message names the schema
+   version and the proposal to re-apply. Missing paths are named with the paths
+   still in the map. A count disagreement names the stored count and the
+   distinct path count. `GET /dataproducts/{data_product_id}` returns HTTP 409
+   with `error.details.code` `glossary_bindings_not_effective` for the same
+   check. `POST /semantic-layer/product-definition` with `"action": "apply"`
+   returns the same object in `data`. Approve and get do not add
+   `field_bindings`.
 9. `get_definition_status`. Read `stores`, `blockers`, and `readiness_checks`.
    `identifier_present` means the applied shape marked `is_primary_key`.
    `storage_key_present` means Iceberg can use the catalog snapshot. When
@@ -85,6 +101,15 @@ separate.
    `DeclaredKeyConflictError`. Do not submit another shape for a missing
    `schema.key`. Resume with `list_runs` and the stored procedure context
    instead of repeating completed steps.
+
+`list_definition_proposals` and `submit_semantic_bindings_proposal` take
+optional `project_id` and `instance_id`. Omitting both keeps organization scope.
+Sending one without the other fails with `ambiguous_workspace_bind`
+(`Workspace bind requires both project_id and instance_id. Refusing to guess the missing pin.`).
+When both are set, the instance is any live instance in the organization (a
+stage copy is allowed) and a named data product must belong to that project. A
+session bind supplies both when the arguments are omitted. A lone
+`X-Loxtep-Instance-Id` does not fill `project_id`.
 
 ## Changing an existing published definition
 
