@@ -82,7 +82,13 @@ organization level.
    `data_product_id`.
 2. `create_quality_rule` / `update_quality_rule`. Create takes exactly one of
    `data_product_id` or `domain_id`. Product rows are additions, overrides, or
-   suppressions — parents are not copied onto the product.
+   suppressions — parents are not copied onto the product. `update_quality_rule`
+   replaces `metadata` as a whole. To open Inbox tasks for recurring field
+   findings from a workflow `single_value` node, include `metadata.inbox_task`
+   (`enabled` default true, `threshold` 1–1000000, `window_minutes` 1–43200,
+   optional `assignee_user_id`, `reopen_policy` `on_threshold` | `on_recurrence`
+   | `never`). Invalid `inbox_task` is rejected. See
+   [Quality & Governance](../../../platform-frontend/src/content/docs/guides/quality-rules.mdx).
 3. `test_quality_rule` before enabling in production.
 
 Catalog rules are definitions, not runtime evaluators. To measure them on live
