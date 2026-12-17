@@ -104,24 +104,31 @@ separate.
    `nullable` is whether the property value may be null. They are independent. A
    field already in `fields` but missing from `properties` keeps the stored
    flags. `identifier_present` means the applied shape marked `is_primary_key`.
-   `storage_key_present` means Iceberg can use the catalog snapshot. When
-   `blockers` include `storage_key_conflict`, a shape is applied:
-   `apply_definition_proposal` or `apply_schema` with matching keys. When no
-   shape is applied, `PUT /dataproducts/{id}` with a matching `schema.key` is
-   the only fix; MCP `update_data_product` does not. `catalog_refresh` rewrites
-   a stale snapshot from an already-applied shape; it does not repair
-   `DeclaredKeyConflictError`. Do not submit another shape for a missing
-   `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`) has
-   `schema_version_id`, `semantic_proposal_id` (null when there is no current
-   decision), `effective_paths`, `accepted_paths`, `superseded_paths`, and
-   `path_exceptions`. Status fails with code `glossary_bindings_not_effective`
-   when a materialized or accepted path from the current same-revision decision
-   is missing from `metadata.field_glossary_map`, or when a recovered non-empty
-   decision's `glossary_term_count` disagrees with the map. The message names
-   the schema version, missing paths, paths still in the map, and the proposal
-   to re-apply. MCP returns `success: false`, `error` set to that message, and
-   `message` set to the code. `GET /dataproducts/dataproducts/{data_product_id}`
-   and `GET /semantic-layer/product-definition?data_product_id=` return HTTP 409
+   `storage_key_present` means Iceberg can use the catalog snapshot. Status also
+   returns `unrecognized_constraints` (`path`, `keyword`, `spec_keyword`) when
+   the applied shape uses a snake_case JSON Schema keyword such as
+   `additional_properties`. That is blocker `unrecognized_constraint`. Fix the
+   spelling on that version with
+   `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`: send
+   only `definition`, correct every misspelling at once, and change nothing
+   else. The version id stays. When `blockers` include `storage_key_conflict`, a
+   shape is applied: `apply_definition_proposal` or `apply_schema` with matching
+   keys. When no shape is applied, `PUT /dataproducts/{id}` with a matching
+   `schema.key` is the only fix; MCP `update_data_product` does not.
+   `catalog_refresh` rewrites a stale snapshot from an already-applied shape; it
+   does not repair `DeclaredKeyConflictError`. Do not submit another shape for a
+   missing `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`)
+   has `schema_version_id`, `semantic_proposal_id` (null when there is no
+   current decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
+   and `path_exceptions`. Status fails with code
+   `glossary_bindings_not_effective` when a materialized or accepted path from
+   the current same-revision decision is missing from
+   `metadata.field_glossary_map`, or when a recovered non-empty decision's
+   `glossary_term_count` disagrees with the map. The message names the schema
+   version, missing paths, paths still in the map, and the proposal to re-apply.
+   MCP returns `success: false`, `error` set to that message, and `message` set
+   to the code. `GET /dataproducts/dataproducts/{data_product_id}` and
+   `GET /semantic-layer/product-definition?data_product_id=` return HTTP 409
    with `error.details.code` `glossary_bindings_not_effective`. POST has no
    status action. Recovery: re-apply that named semantic proposal (step 8).
    Resume with `list_runs` and the stored procedure context instead of repeating
