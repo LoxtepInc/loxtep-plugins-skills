@@ -3,8 +3,9 @@ name: loxtep-analytics
 description:
   Use when the user wants SQL analytics over the mesh, SQL queries, list tables,
   table schema, execute query, poll query results, or row-embedding semantic
-  search. Customer MCP loxtep_query. User story S6. See
-  docs/skills-user-stories.md.
+  search. Customer MCP loxtep_query. Application instance SQL (grants,
+  query.run, client.table) is the loxtep-sdk skill, not this MCP tool. User
+  story S6. See docs/skills-user-stories.md.
 ---
 
 # Analytics and SQL (Customer MCP)
@@ -13,6 +14,16 @@ description:
 schema, run queries, fetch results. Row-embedding **semantic search** is the
 same tool (`loxtep_query` → `semantic_search`) when the product has Iceberg row
 embeddings enabled.
+
+## Application instance queries (not this MCP tool)
+
+An application that queries with an **integration API token** is not
+`loxtep_query` → `execute_query`. An organization admin publishes a grant, then
+the app uses SDK `client.query.run` / `client.query.sql` / `client.table`
+(`@loxtep/sdk` 0.15.14+, Python `loxtep` 0.12.7+). See **`loxtep-sdk`**
+(Application SQL) and the guide **Let an application query an instance**.
+
+Do not invent MCP operations for grants or instance application SQL.
 
 ## When to use
 
@@ -278,6 +289,22 @@ following as a live transcript.
 
 ## Pitfalls
 
+- **Same-name SQL tables** — when two or more active products in the org share a
+  name, the lowest `data_product_id` (string order) keeps the bare name; every
+  other product in that group is `<name>__<first 8 of data_product_id>`. The
+  same name is in `list_tables` (`name`), GET warehouse tables (`sql_name`,
+  quoted), and a query scoped to one product id or one instance. Copy the
+  `list_tables` name; do not guess. A suffix that already exists as a catalog
+  name, or two products that would share a suffix, fails with
+  `Warehouse table name collision`.
+- **Empty queue-backed columns** — an empty queue still creates declared catalog
+  columns: `string`/`text`/`varchar`/`uuid` → `VARCHAR`;
+  `integer`/`int`/`bigint`/`long` → `BIGINT`;
+  `number`/`float`/`double`/`decimal` → `DOUBLE`; `boolean`/`bool` → `BOOLEAN`;
+  `object`/`array`/`json` → `JSON`; `timestamp`/`datetime`/`date` → `TIMESTAMP`;
+  plus key columns, `_eid`, and `_timestamp`. Unmapped declared type →
+  `SCHEMA_TYPE_UNSUPPORTED`. Sanitized name collision (including with a key
+  column, `_eid`, or `_timestamp`) → `COLUMN_NAME_COLLISION`.
 - **Partial `execute_query` results** — `success: true` can still mean
   `data.status: "partial"`. Honor `sampled` even when `status` is `completed`.
   See **Reading `execute_query` results**.

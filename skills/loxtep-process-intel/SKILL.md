@@ -122,8 +122,10 @@ optional `metadata.step_id`. Omitting the three required keys is **400**.
    - Procedure POST twin with the same `procedure_id` / `step_id` and
      `inputs.entity_type` / `inputs.entity_id`.
 4. Verify: entity-context GET / `list_decision_traces` / EntityContextPicker. If
-   entity POST returns 400/500 with `procedure_id` set, the Postgres row may
-   already exist — check `list_decision_traces` before retrying.
+   entity POST returns 400 or a graph-client 500, no Postgres row was written —
+   retry is safe. A persist 500 tries to delete the row; check
+   `list_decision_traces` if unsure. A procedure POST 500 is safe to retry (the
+   queue record is not emitted).
 
 Checked-in runner (preferred over one-off MCP):
 
