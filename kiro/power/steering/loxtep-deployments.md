@@ -184,8 +184,7 @@ to that existing queue; the queue and checkpoints are not replaced; no catalog
 row is created or written. Without that binding it still fails closed. To
 remediate, declare a target-env catalog sibling for the same `logical_key` with
 a `runtime_slots[]` entry (`environment_key` of the target env, `queue_name` =
-the existing queue), deploy that sibling first, then redeploy the consumer. An
-explicit `source_instance_id` in another environment is still blocked.
+the existing queue), deploy that sibling first, then redeploy the consumer.
 
 **Composable delivery-grant overlays (#4880):** Declare per-env destinations as
 `destination_overlays[]` on each grant (prefer `environment_key`; optional
@@ -387,7 +386,7 @@ not reverse persisted schema or data changes.
 | Facade           | Operation             | Scope        | Required                                   | Optional                                             |
 | ---------------- | --------------------- | ------------ | ------------------------------------------ | ---------------------------------------------------- |
 | `loxtep_build`   | `deploy_project`      | project      | `project_id`, `instance_id`                | `force_redeploy`                                     |
-| `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`                  |
+| `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`, `expected_workspace_revision` |
 | `loxtep_observe` | `list_deployments`    | organization | — (live status: pass `instance_id`)        | `project_id`, `instance_id`, `workflow_id`, `status` |
 | `loxtep_observe` | `get_deployment`      | organization | `deployment_id`                            | —                                                    |
 | `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`                                        |
@@ -398,7 +397,7 @@ not reverse persisted schema or data changes.
 | --------------- | ---------------- | --------------------- | ------------ | ----------------------------------------------------------------------------------------- |
 | List            | `loxtep_observe` | `list_deployments`    | organization | Live status **requires** `instance_id`; also filter `project_id`, `workflow_id`, `status` |
 | Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                      |
-| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; `skip_validation` bypasses pre-deploy checks                             |
+| Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; pin with `expected_workspace_revision` from `get_workflow_graph`; `skip_validation` bypasses pre-deploy checks |
 | Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                        |
 | Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                                                |
 
@@ -420,9 +419,13 @@ not reverse persisted schema or data changes.
   `pending`. The `deploy_workflow` response status is `requested` (the call was
   accepted). The stored row moves `pending` → `in_progress` → `deployed` or
   `failed`.
-- If emitting the deployment event fails, the call errors and that row is
-  `failed` with the error. An early or precheck failure in the deployment bot
-  marks the same row `failed` with the error, so the id does not stay `pending`.
+- If emitting the deployment event fails, REST `POST /workflows/deployments`
+  returns HTTP 500 `Failed to initiate deployment` with
+  `error.details.deployment_id` (and `error.details.error`). That row is
+  `failed` with the emit error. Use that id with `get_deployment`; redeploy
+  rather than waiting. See **Deploy**. An early or precheck failure in the
+  deployment bot marks the same row `failed` with the error, so the id does not
+  stay `pending`.
 - REST `GET /workflows/deployments/{deployment_id}` (CLI
   `loxtep deployments get`), REST `GET /workflows/deployments` (list), MCP
   `loxtep_observe` `get_deployment` and `list_deployments`, and MCP
@@ -544,6 +547,25 @@ not reverse persisted schema or data changes.
   `project_id`. Poll that `deployment_id`. `force_redeploy` skips this guard.
   `deploy_project` does not use this workflow-on-instance conflict check. The
   deploy path does not consult this flag when it uploads code.
+- **`expected_workspace_revision`** on `deploy_workflow` is optional
+  (`sha256:` plus 64 hex digits). Pass `workspace_revision` from
+  `get_workflow_graph` for the same instance. Do not pass
+  `deployment.workspace_revision`. When it is set, the MCP tool skips its own
+  already-in-progress pre-check and `POST /workflows/deployments` owns revision
+  checks and conflicts. A `success: false` POST body is a tool error. REST
+  echoes `expected_workspace_revision` on success as the digest of the selected
+  workflow in that instance workspace. Unpinned shared legacy workflows with no
+  workspace root omit it and do not claim a verified revision. Mismatch is HTTP
+  **409**
+  `Selected workflow revision is not in the target instance workspace. Pull or save the requested workflow and retry.`
+  (`error.details`: `expected_workspace_revision`, `workspace_revision`,
+  `instance_id`). Missing from the selected workspace is HTTP **404**
+  `Workflow not found in the selected instance workspace; pull or save it there before deploying.`
+  The worker fails a queued pin that no longer matches:
+  `Cannot deploy selected workflow revision <expected>: target workspace contains <actual>. Pull or save the selected workflow on this instance and retry.`
+  Deploy materializes the executable bundle from that instance workspace
+  (`materializeSelectedWorkflow`), not a stale generated bundle or project-wide
+  transformations. (From code and unit tests, not a live call.)
 - **`skip_validation`** on `deploy_workflow` bypasses pre-deploy validation
   (graph completeness, connection tests). Use only for known-good redeployments.
 - **Status values:** `deploy_workflow` returns status `requested`.
@@ -745,6 +767,17 @@ Organization has N dedicated instances and the deployment target is ambiguous. P
 instance remains and more than one active instance remains, the message is
 `Organization has N active instances and the deployment target is ambiguous. Pass instance_id for the instance you are deploying to. Refusing soft prefer.`
 
+On HTTP 500 `Failed to initiate deployment` from `POST /workflows/deployments`,
+read `error.details.deployment_id` and check it with `get_deployment` /
+`GET /workflows/deployments/{deployment_id}`. The row is `failed` with
+`deployment.errors` `Failed to emit deployment event: <message>`
+(`error.details.error` is that `<message>`; the queue write is bounded at 15s).
+Redeploy rather than waiting on it. If the row could not be marked failed, the
+message is
+`Failed to initiate deployment and could not mark tracking row failed` and
+`error.details` is `{ deployment_id, emit_error }`. `webWrapper` maps `WebError`
+context onto `error.details`.
+
 `copyCodeKeysToInstanceBucket` leaves an object that is already in the instance
 bucket in place. The source `GetObject` and the instance `HeadObject` both use
 the same absence check: `NoSuchKey`, `NotFound`, or a bare 404
@@ -782,8 +815,9 @@ Cannot deploy to <type> instance <id>: connection_details.code_bucket is not set
 
 `<type>` is `managed` or, for a self-hosted instance, `customer`. `<id>` is the
 instance id. Use the same upgrade or `force_runtimes_redeploy` fix, then
-`deploy_workflow` again. The next workflow deploy copies the current bundle and
-`code_key` objects, and keeps any object already in the instance bucket.
+`deploy_workflow` again. The next workflow deploy materializes from the
+selected instance workspace, copies that bundle and `code_key` objects, and
+keeps any object already in the instance bucket.
 
 On a dedicated runtime, custom-code and MicroVM nodes without
 `entity_config.code_bucket` throw:

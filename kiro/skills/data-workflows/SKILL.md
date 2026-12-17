@@ -1041,12 +1041,23 @@ omitted. That default is a convenience, not a closed vocabulary.
 - `project_id` (required) — UUID of the project containing the workflow.
 - `workflow_id` (required) — UUID of the specific workflow to deploy.
 - `instance_id` (required) — UUID of the target runtime instance.
+- `expected_workspace_revision` (optional) — `sha256:` plus 64 hex digits. Pass
+  `workspace_revision` from `get_workflow_graph` for this same instance. Do not
+  pass `deployment.workspace_revision` (the previously deployed definition).
+  When set, the tool skips its own “already in progress” pre-check;
+  `POST /workflows/deployments` owns revision checks and conflicts. A
+  `success: false` body from that POST is a tool error.
 - `force_redeploy` (optional, default `false`) — Override an existing
   in-progress deployment for this workflow on the target instance.
 - `skip_validation` (optional, default `false`) — Skip code bundle validation
   (use during development only).
 
 **What deployment does:**
+
+Deploy materializes the executable bundle from the selected instance workspace
+(not a stale generated bundle or project-wide transformations). Unpinned shared
+legacy workflows with no workspace root stay on the legacy path and do not
+claim a verified revision.
 
 1. Creates a **microservice identifier** (namespace):
    `{instance_id_8}-{project_id_8}-{workflow_id_8}` (first 8 chars of each UUID,
@@ -1204,12 +1215,12 @@ Notes:
 | 2    | Which org?                                  | `loxtep_session`   | `get_current_organization`                                                                                                                                                                                                        | organization                                    | —                                                                                                                                        |
 | 3    | List/create/update/delete projects + status | `loxtep_workspace` | `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `get_project_workspace_status`, `list_project_changes`, `plan_project_materialization`                                                      | organization                                    | `name`, `instance_id` when two or more dedicated instances exist, ids, materialization_plan                                              |
 | 4    | Templates                                   | `loxtep_connect`   | `list_templates`, `get_template`, `apply_template`                                                                                                                                                                                | organization / **project** for `apply_template` | `apply_template`: `project_id`, `template_type`, `template_slug`                                                                         |
-| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle` and `preview_transform` also take optional `instance_id`                                            |
+| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle`, `preview_transform`, and `get_workflow_graph` also take optional `instance_id`                      |
 | 6    | Existing Trigger/Target connections         | `loxtep_build`     | `list_triggers`/`list_targets`, `get_*`, `update_*`, `delete_*`, `test_*`                                                                                                                                                         | **project**                                     | `project_id` — new tails via bundle, not create\_\* ops                                                                                  |
 | 7    | Data products (inspect/update after deploy) | `loxtep_build`     | `list_data_products`, `get_data_product`, `get_lexicon`, `update_data_product`, `delete_data_product`, `archive_data_product`                                                                                                     | **project** or org per op                       | **Do not** `create_data_product` — author via bundle `data-products/{id}.json`                                                           |
 | 8    | Delivery (outbound)                         | `loxtep_build`     | `get_entity_schemas` (`pattern: "delivery"`), `save_workflow_bundle`, `list_workflows`, `list_delivery_grants` / `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant`, `deploy_workflow`                        | **project** (grants list/get are org-scoped)    | DPT head + Target `connections/{id}.json` + `connector_id` + `delivery_config`; grant before deploy; list workflows via `list_workflows` |
 | 9    | Deploy project                              | `loxtep_build`     | `deploy_project`                                                                                                                                                                                                                  | **project**                                     | `project_id`, `instance_id`, optional `force_redeploy`                                                                                   |
-| 9b   | Deploy single workflow                      | `loxtep_build`     | `deploy_workflow`                                                                                                                                                                                                                 | **project**                                     | `project_id`, `workflow_id`, `instance_id`, optional `force_redeploy`, `skip_validation`                                                 |
+| 9b   | Deploy single workflow                      | `loxtep_build`     | `deploy_workflow`                                                                                                                                                                                                                 | **project**                                     | `project_id`, `workflow_id`, `instance_id`, optional `force_redeploy`, `skip_validation`, `expected_workspace_revision`                   |
 | 10   | List/get deployments                        | `loxtep_observe`   | `list_deployments`, `get_deployment`                                                                                                                                                                                              | **organization**                                | `deployment_id`, optional filters                                                                                                        |
 | 11   | Runtime mapping                             | `loxtep_build`     | `get_runtime_mapping`                                                                                                                                                                                                             | **project**                                     | `workflow_id`, `project_id`                                                                                                              |
 | 12   | Save a node source checkpoint               | `loxtep_observe`   | `set_node_checkpoint`                                                                                                                                                                                                             | **organization**                                | `instance_id`, `bot_id`, `confirm: true`, MongoDB `expected_revision` + `position`, or one queue `position` + `expected_checkpoint`      |
@@ -1552,7 +1563,10 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   resolve as Studio / POST reindex. `get_workflow_graph` takes optional
   `instance_id` and opens that workspace through `openProjectWorkspaceStorage`
   (`GetWorkflowGraphTool` in `platform-backend/ai/lib/tools/workflows.ts`).
-  `patch_workflow_graph` does not take `instance_id`. It calls
+  The graph includes `workspace_revision` (digest of the workflow root plus
+  flow-scoped graph entities; not a Git commit) and
+  `deployment.workspace_revision` (that digest as applied, or null if
+  unverified). `patch_workflow_graph` does not take `instance_id`. It calls
   `CustomerWorkspaceService.patchWorkflowGraph` on the service the tool already
   holds. Studio sends the selected instance on workspace HTTP calls, the same
   instance it deploys to and observes. On an unbound project in an org with two
