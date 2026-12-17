@@ -259,22 +259,36 @@ above.
 `deploy_project` and `deploy_workflow` read that instance's bot list
 (`GET /api/cron` through the Observe proxy) before they archive bots.
 
-A bot is adopted when `LOXTEP_PROJECT_ID` and `LOXTEP_WORKFLOW_ID` are both set,
-this organization has that project's workspace, and the workflow id is in the
-workspace. The platform records a deployment of that workflow with status
+The scan parses every bot in that response before it applies the deploy-target
+filter. A malformed bot of another project or workflow still fails the deploy.
+
+Adoption is then scoped to the deploy target. `deploy_project` keeps only bots
+whose `LOXTEP_PROJECT_ID` is the project being deployed. `deploy_workflow` keeps
+only bots whose `LOXTEP_PROJECT_ID` is that workflow's project and whose
+`LOXTEP_WORKFLOW_ID` is that workflow. Bots outside that scope are not adopted,
+not recorded, and do not count toward `unmanaged_bots`.
+
+Workspace lookup runs only for the target project, including when that project
+has no bots on the bus.
+
+A remaining bot is adopted when `LOXTEP_PROJECT_ID` and `LOXTEP_WORKFLOW_ID` are
+both set, this organization has that project's workspace, and the workflow id is
+in the workspace. The platform records a deployment of that workflow with status
 `deployed`. `list_deployments` can show that row. The scan does not register a
 bot. When a deployed version and a deployment row for that workflow on that
 instance already exist, it updates those rows and merges the bot ids. It does
-not insert a second row.
+not insert a second row. When the recorded set is unchanged, the write is a
+no-op: `adopted_at` and `updated_at` stay as they were.
 
 The workflow deploy that follows keeps bots still on the bus for that workflow
 registered, so they are not archived as orphans.
 
 Bots the scan does not adopt are not written. The log line
 `Adopted existing bus` includes the count `unmanaged_bots`. The deploy calls do
-not return that list. A bot is unmanaged when it lacks `LOXTEP_PROJECT_ID` or
-`LOXTEP_WORKFLOW_ID`, when this organization has no workspace for its project,
-or when its workflow id is not in the workspace.
+not return that list. A bot that remains in scope is unmanaged when it lacks
+`LOXTEP_PROJECT_ID` or `LOXTEP_WORKFLOW_ID`, when this organization has no
+workspace for the target project, or when its workflow id is not in the
+workspace.
 
 `deploy_project` still archives a bot of the project you are deploying when that
 workflow is neither in the project catalog nor adopted. The archive sets the bot
