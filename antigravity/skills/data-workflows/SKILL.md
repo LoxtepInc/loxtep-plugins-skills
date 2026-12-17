@@ -1370,8 +1370,11 @@ lint (`get_entity_schemas` / `connection.json`) and at `save_workflow_bundle`:
 `ingestion_config.batch_size`, message
 `{who}: invalid batch_size {json}; expected an integer from 1 to 10000` (`who`
 is `connection <connection_id>` or `connection`). Unset or null still passes.
-Save range-checks only `ingestion_config.batch_size`, not
-`configuration.batch_size`.
+Save refuses `configuration.batch_size` outright
+(`assertNoWritePolicyKeysOnConfiguration`; use `ingestion_config.batch_size` or
+`delivery_config.batch_size`). Only `ingestion_config.batch_size` is
+range-checked at lint/save. Deploy range-checks `configuration.batch_size` only
+on bundles saved before that refusal.
 
 | Field                                             | Valid values                                          | What it controls                                                                                                       |
 | ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -1491,10 +1494,10 @@ Custom writes `"custom"`. Studio does not offer Memory on the query trigger.
 
 ### Deploy errors
 
-| Error                               | When                                                                                                       | Fix                                                                                                                                                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `InvalidNodeRuntimeTuningError`     | A field is **set** but not a valid value (e.g. `batch_size` 0 / 10001 / `"lots"`, `runtime_memory_mb` 999) | Omit the field or set a value from the table above. For `ingestion_config.batch_size`, lint/save raise `CONNECTION_FIELD_CONFLICT` first. Deploy still range-checks `configuration.batch_size` and any bundle saved before that save check. |
-| `NodeRuntimeTuningUnavailableError` | `runtime_memory_mb` is **set** (including 256 and `"custom"`) and the required runtime is absent           | Supply `organization_id` + `instance_id` (or `runtimes_stack_identifier`), or omit `runtime_memory_mb`. `"custom"` also needs the family override above.                                                                                    |
+| Error                               | When                                                                                                       | Fix                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `InvalidNodeRuntimeTuningError`     | A field is **set** but not a valid value (e.g. `batch_size` 0 / 10001 / `"lots"`, `runtime_memory_mb` 999) | Omit the field or set a value from the table above. For `ingestion_config.batch_size`, lint/save raise `CONNECTION_FIELD_CONFLICT` first. Save refuses `configuration.batch_size` outright. Deploy range-checks it only on bundles saved before that refusal. |
+| `NodeRuntimeTuningUnavailableError` | `runtime_memory_mb` is **set** (including 256 and `"custom"`) and the required runtime is absent           | Supply `organization_id` + `instance_id` (or `runtimes_stack_identifier`), or omit `runtime_memory_mb`. `"custom"` also needs the family override above.                                                                                                      |
 
 A connection throws `InvalidNodeRuntimeTuningError` for a set
 `runtime_memory_mb` that is not 256, 512, 1024, or 2048. `"custom"` is not this
@@ -1548,7 +1551,9 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   (`invalid_insert_batch_size`) and throws at delivery. A connection
   `ingestion_config.batch_size` outside 1–10000, including 0, is refused at lint
   and at save (`CONNECTION_FIELD_CONFLICT`); unset or null still passes. Save
-  does not range-check `configuration.batch_size`; deploy still does.
+  refuses `configuration.batch_size` outright
+  (`assertNoWritePolicyKeysOnConfiguration`). Deploy range-checks it only on
+  bundles saved before that refusal.
 - **`workflow_type: "consumption"`** — Removed. Use **`delivery`**.
 - **Copied `workflow_id` from another project** —
   `WORKFLOW_ID_OWNED_BY_OTHER_PROJECT`. Assign a new `workflow_id` and new
