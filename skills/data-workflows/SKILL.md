@@ -790,10 +790,10 @@ or coerce an empty date to `1970-01-01` / unix 0.
 2. Template: https://github.com/LoxtepInc/loxtep-project-template
    (`templates/workflows/sql-query-enrichment/`).
 3. Sink is a normal queue-backed data product. Deploy binds the queue only.
-   Iceberg is a separate enable: `loxtep_observe` → `enable_iceberg_table` after
-   the storage identity is set (`schema.key` / `is_primary_key`). Omit
-   `backfill_from` to skip history replay. Do not `POST …/iceberg`. Writers skip
-   until config sync succeeds.
+   Iceberg is a separate enable: `loxtep_observe` → `enable_iceberg_table` with
+   `_metadata.skill_name: "data-workflows"` after the storage identity is set
+   (`schema.key` / `is_primary_key`). Omit `backfill_from` to skip history
+   replay. Do not `POST …/iceberg`. Writers skip until config sync succeeds.
 4. **`save_workflow_bundle`** → **`deploy_workflow`** (registers query_trigger
    producer, not shared `transformers-*`). Enable Iceberg on each source you
    will scan before running the query. Existing query-trigger workflows must be
@@ -1646,7 +1646,8 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `schema.key` that disagrees with the flags is rejected.
   `query_trigger.primary_key` only names values a SQL trigger concatenates into
   `lx__id`. A contract or semantic binding does not set `schema.key`. Enable
-  with `loxtep_observe` → `enable_iceberg_table`. Read `get_definition_status`
+  with `loxtep_observe` → `enable_iceberg_table` and
+  `_metadata.skill_name: "data-workflows"`. Read `get_definition_status`
   `stores` first.
 - **`create_data_product` for new ingest flows** — Wrong path. Standalone create
   bypasses the workflow graph, queues, bots, and deployment bindings. Always
@@ -1684,7 +1685,12 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   Pass all three: `project_id`, `workflow_id`, `instance_id`.
 - **`save_workflow_bundle` is the preferred agent authoring path** — compose
   full JSON, `dry_run: true` first, then persist. Do not use sequential
-  `patch_workflow_graph` for new flows.
+  `patch_workflow_graph` for new flows. A complete connection file (non-empty
+  `key`, `name`, `type`, `status`, plus a `configuration` object) **replaces**
+  saved `configuration`; removed keys stay removed. Identity, `connector_id`,
+  `credential_parameter_store_refs`, and omitted `ingestion_config` /
+  `delivery_config` stay. A compose snippet that omits those identity fields
+  still merges. `update_trigger` / `update_target` still merge key by key.
 - **`patch_workflow_graph`** — Studio UI incremental edits only; not for
   building flows from scratch.
 - **`apply_template`** requires `project_id` — not the same as org-only template
@@ -1713,12 +1719,29 @@ otherwise the server infers from the operation map or `X-Skill-Name`.
 Unresolvable calls are denied (`MISSING_SKILL_ATTRIBUTION`). The skill name also
 drives scope checks.
 
+Iceberg writes (`enable_iceberg_table`, `rebuild_iceberg_table`,
+`set_iceberg_history`, `set_iceberg_indexes`) must be attributed to this skill.
+The operation map infers `loxtep-analytics` for those names, and that read-only
+skill is denied (`OPERATION_DENIED`).
+
+Bundle save and Iceberg enable both take this skill name:
+
 ```json
 {
   "operation": "save_workflow_bundle",
   "project_id": "...",
   "dry_run": true,
   "files": { "...": "..." },
+  "_metadata": { "skill_name": "data-workflows" }
+}
+```
+
+Enable Iceberg with the same skill name:
+
+```json
+{
+  "operation": "enable_iceberg_table",
+  "data_product_id": "...",
   "_metadata": { "skill_name": "data-workflows" }
 }
 ```

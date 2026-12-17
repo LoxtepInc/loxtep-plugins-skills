@@ -35,7 +35,8 @@ separate.
    Raw is not the processing role.
 2. `start_definition_procedure_run` for the product you will define.
 3. `get_definition_evidence` — note `evidence_id`, `revision`, sample `state`,
-   provenance, sampling window, and coverage limitations.
+   provenance, sampling window, coverage limitations, and `concept_matches`
+   (shape-match `fields` plus `fold_in`). Those are suggestions, not bindings.
 4. `submit_shape_proposal` with `base_definition_revision` from the evidence
    revision. Include evidence refs, rationale, uncertainty, conflicts, and
    unresolved decisions. Declare Shape waist fields on `proposed_definition`:
@@ -258,7 +259,8 @@ requirement.
   (`urn:patch:…` is valid; a shape id `schema:{uuid}` is not), and relationship
   types. List unresolved gaps instead of inventing alignments.
 - Record evidence refs. Structural similarity does not establish semantic
-  equivalence.
+  equivalence. `concept_matches` ranks prior bindings and optional fold-in
+  neighbours; it does not bind a field.
 
 ## Reconciling evidence
 
@@ -269,6 +271,31 @@ schema, then samples.
 - `sample.state: failed` means the read did not succeed.
 - `sample.state: unavailable` still allows a contract-backed proposal.
 - A small sample is not proof of every valid value.
+
+### concept_matches
+
+`get_definition_evidence` and `run_definition_batch` with `action: evidence`
+include `concept_matches`. Status and proposal submit do not. REST
+`GET /semantic-layer/product-definition` does not.
+
+**Shape match (`fields`).** Unbound fields from the applied Shape, else the
+latest source schema. Ranked against other products' `field_glossary_map` by
+name (full path score 1, last segment 0.7; `Customer_Email` equals
+`customerEmail`) and type (disagreement halves the score). Support: one product
+0.6, two 0.8, three or more 1. Up to five concepts per field. Bound fields and
+fields with no match are omitted. `provenance` is `prior_field_bindings`.
+
+**Fold-in (`fold_in`).** `provenance` is `structural_fold_in`. Unbound field
+leaves are resolved to glossary/thesaurus nodes, then
+`POST /graph/organizations/{organization_id}/structural/fold-in` ranks
+`ontology_class` neighbours (`catalog:read`, `ontology:read`). Suggestions only.
+`available: false` with named `coverage_limitations` is expected when there are
+no unbound fields, no field-match nodes, no API base URL, the graph POST fails,
+`BITMAP_BUCKET_NAME` is unset, or the org has no structural index. Shape-match
+`fields` still apply. Do not treat `available: true` as a binding.
+
+A ranked fold-in against a live structural index was **not run**. See
+[define-data-product-agent-session.md](../../../docs/mcp/define-data-product-agent-session.md#concept_matches).
 
 ## Batch
 

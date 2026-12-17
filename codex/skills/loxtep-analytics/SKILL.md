@@ -58,9 +58,17 @@ Do not invent MCP operations for grants or instance application SQL.
 | Run      | `loxtep_query`   | `execute_query`       | organization |
 | Results  | `loxtep_query`   | `get_query_results`   | organization |
 | Semantic | `loxtep_query`   | `semantic_search`     | organization |
-| History  | `loxtep_observe` | `set_iceberg_history` | organization |
-| Indexes  | `loxtep_observe` | `set_iceberg_indexes` | organization |
+| Health   | `loxtep_observe` | `get_iceberg_health`  | organization |
 | Trace    | `loxtep_observe` | `trace_iceberg_event` | organization |
+
+**Iceberg writes** (`enable_iceberg_table`, `rebuild_iceberg_table`,
+`set_iceberg_history`, `set_iceberg_indexes`) are skill `write` on
+`data_products`. This skill is read-only for those writes. Attribute each call
+with `_metadata.skill_name: "data-workflows"`. Attributing them as
+`loxtep-analytics` — including omitting `_metadata.skill_name` so the operation
+map infers this skill — returns `OPERATION_DENIED`. Reads stay here:
+`get_iceberg_health` (`data_products` read) and `trace_iceberg_event` (skill
+read).
 
 ## Row lineage, event history and traces
 
@@ -81,15 +89,17 @@ An event whose payload equals the stored row does not change `_eid` or
 bots are intentionally hidden from `list_observe_bots` / Observe cron /
 `trigger_bot` (404). Inspect with `get_iceberg_health` → `data_sync.queue_lag`
 (`writer_bot_id`, checkpoints; optional `error_count` / `paused` / `archived` /
-`last_error`). Recover with product-scoped `rebuild_iceberg_table` (clears that
-writer's error gate) — do not force-run the writer from Observe.
+`last_error`). Recover with product-scoped `rebuild_iceberg_table` and
+`_metadata.skill_name: "data-workflows"` (clears that writer's error gate) — do
+not force-run the writer from Observe.
 
 **Event history** is an opt-in, append-only second table: one row per accepted
 event. Iceberg must already be enabled.
 
-1. `loxtep_observe` → `set_iceberg_history` with `enabled: true`. Turning it off
-   needs `confirm: true`: events while it is off are never recorded (rows
-   already written stay). Do not set `storage_indexing_preferences` with
+1. `loxtep_observe` → `set_iceberg_history` with `enabled: true` and
+   `_metadata.skill_name: "data-workflows"`. Turning it off needs
+   `confirm: true`: events while it is off are never recorded (rows already
+   written stay). Do not set `storage_indexing_preferences` with
    `update_data_product` — it is refused there and never reached the instance.
 2. `get_iceberg_health` → `history`: `status` is `not_enabled`,
    `waiting_for_first_write`, `ok` or `unknown`. Compare `max_eid` with
@@ -149,7 +159,8 @@ Rebuild guidance in Pitfalls applies only when `recovery.action` is
 `rebuild_iceberg`, or `iceberg_health_status` is a rebuild status (`empty_stub`,
 `schema_mismatch`, `partition_mismatch`, `no_data_files`). Then use
 `loxtep_observe` → `get_iceberg_health`, then `rebuild_iceberg_table` with
-`dry_run: true` first; never rebuild without explicit confirmation.
+`_metadata.skill_name: "data-workflows"` and `dry_run: true` first; never
+rebuild without explicit confirmation.
 
 `iceberg_health_status` / `iceberg_health_reason` being set is not itself a
 rebuild signal. Treat these warehouse statuses as follows (none of them include
@@ -206,7 +217,8 @@ Fields that may appear on the result (only these exist on
 ## Row embeddings and `semantic_search`
 
 Opt-in per data product. Iceberg must already be enabled. Set it with
-`loxtep_observe` → `set_iceberg_indexes` and `row_embeddings`:
+`loxtep_observe` → `set_iceberg_indexes`,
+`_metadata.skill_name: "data-workflows"`, and `row_embeddings`:
 
 - `fields` — existing string-typed, non-PII schema fields (required, min 1)
 - `dimensions` — `256` | `512` | `1024` (default `256`)
@@ -350,11 +362,13 @@ following as a live transcript.
   `configuration_error`. The executor also sets
   `iceberg_health_status: not_enabled` on the warehouse result (MCP failed
   `data` currently omits that field). Enable Iceberg (`loxtep_observe` →
-  `enable_iceberg_table`); do not rebuild.
+  `enable_iceberg_table` with `_metadata.skill_name: "data-workflows"`); do not
+  rebuild.
 - **Iceberg is deliberate opt-in** — workflow deploy does not enable Iceberg.
-  Enable with `loxtep_observe` → `enable_iceberg_table` after the product has a
-  storage identity: `schema.key`, or the same fields marked `is_primary_key`.
-  The journey step is `procedure#materialize-iceberg-table`. The engine does not
+  Enable with `loxtep_observe` → `enable_iceberg_table` and
+  `_metadata.skill_name: "data-workflows"` after the product has a storage
+  identity: `schema.key`, or the same fields marked `is_primary_key`. The
+  journey step is `procedure#materialize-iceberg-table`. The engine does not
   call enable. Omit `backfill_from` and do not send `identifier_fields`.
   Applying a shape writes `schema.key`. A semantic binding does not. The writer
   concatenates those source values with `|` into `lx__id`. Do not pick `lx__id`
@@ -363,21 +377,23 @@ following as a live transcript.
   table” warehouse errors usually mean Iceberg was never enabled.
 - **`semantic_search` needs row embeddings** — SQL `execute_query` does not
   imply vectors. Enable Iceberg, then `set_iceberg_indexes` with
-  `row_embeddings`. Hidden `lx__embedding*` columns are not in default views; do
-  not `SELECT` them expecting search. `filters` are equality only.
+  `_metadata.skill_name: "data-workflows"` and `row_embeddings`. Hidden
+  `lx__embedding*` columns are not in default views; do not `SELECT` them
+  expecting search. `filters` are equality only.
 - **Iceberg rebuild** — requires that enablement and the same storage identity.
   Iceberg stores are Amazon S3 Tables (compaction and snapshot cleanup are
   AWS-managed; there is no compact tool). If queries fail with missing data or a
   stub schema, use `loxtep_observe` → `get_iceberg_health`, then
-  `rebuild_iceberg_table` with `confirm: true` and `backfill_from` as a `z/`
-  queue eid (`z/` = start of the queue; a longer `z/…` eid starts there).
-  Aliases (`start`, `start_of_queue`, `checkpoint`, `now`, `all`, durations) are
-  refused. The hosted `rebuild_iceberg_table` advertisement uses that same `z/`
-  schema. Enable windows stay on enable. That `z/` rule is rebuild-only — enable
-  still uses `now`/`1h`/`6h`/`1d`/`7d`/`30d`/`all`, or omits `backfill_from` to
-  skip history. Health passes the catalog body through. `not_enabled` means
-  Iceberg is off — enable it first; do not rebuild (rebuild POST returns HTTP
-  400). `unknown` means metadata or provision identity could not be resolved
+  `rebuild_iceberg_table` with `_metadata.skill_name: "data-workflows"`,
+  `confirm: true` and `backfill_from` as a `z/` queue eid (`z/` = start of the
+  queue; a longer `z/…` eid starts there). Aliases (`start`, `start_of_queue`,
+  `checkpoint`, `now`, `all`, durations) are refused. The hosted
+  `rebuild_iceberg_table` advertisement uses that same `z/` schema. Enable
+  windows stay on enable. That `z/` rule is rebuild-only — enable still uses
+  `now`/`1h`/`6h`/`1d`/`7d`/`30d`/`all`, or omits `backfill_from` to skip
+  history. Health passes the catalog body through. `not_enabled` means Iceberg
+  is off — enable it first; do not rebuild (rebuild POST returns HTTP 400).
+  `unknown` means metadata or provision identity could not be resolved
   (including enabled without S3 Tables identity — `table_bucket_arn`, or stamped
   `s3_tables_namespace` + `s3_tables_table`); it is a warning, not a rebuild
   signal. Do not rebuild on `not_enabled` or `unknown`. Warehouse execute
@@ -505,9 +521,15 @@ SQL. Do not offer SQL because the product exists.
 ## Skill attribution (required)
 
 MCP tool calls need a resolvable skill name. Prefer
-`_metadata: { "skill_name": "loxtep-analytics" }`; otherwise the server infers
-from the operation map or `X-Skill-Name`. Unresolvable calls are denied
+`_metadata: { "skill_name": "loxtep-analytics" }` for the query, health, and
+trace operations in this skill; otherwise the server infers from the operation
+map or `X-Skill-Name`. Unresolvable calls are denied
 (`MISSING_SKILL_ATTRIBUTION`). The skill name also drives scope checks.
+
+Do not attribute Iceberg writes to this skill. For `enable_iceberg_table`,
+`rebuild_iceberg_table`, `set_iceberg_history`, and `set_iceberg_indexes`, pass
+`_metadata: { "skill_name": "data-workflows" }`. Omitting `_metadata.skill_name`
+infers `loxtep-analytics` and returns `OPERATION_DENIED`.
 
 ## Auth
 
