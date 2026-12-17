@@ -282,6 +282,22 @@ following as a live transcript.
 
 ## Pitfalls
 
+- **Same-name SQL tables** — when two or more active products in the org share
+  a name, the lowest `data_product_id` (string order) keeps the bare name; every
+  other product in that group is `<name>__<first 8 of data_product_id>`. The
+  same name is in `list_tables` (`name`), GET warehouse tables (`sql_name`,
+  quoted), and a query scoped to one product id or one instance. Copy the
+  `list_tables` name; do not guess. A suffix that already exists as a catalog
+  name, or two products that would share a suffix, fails with
+  `Warehouse table name collision`.
+- **Empty queue-backed columns** — an empty queue still creates declared
+  catalog columns: `string`/`text`/`varchar`/`uuid` → `VARCHAR`;
+  `integer`/`int`/`bigint`/`long` → `BIGINT`; `number`/`float`/`double`/`decimal`
+  → `DOUBLE`; `boolean`/`bool` → `BOOLEAN`; `object`/`array`/`json` → `JSON`;
+  `timestamp`/`datetime`/`date` → `TIMESTAMP`; plus key columns, `_eid`, and
+  `_timestamp`. Unmapped declared type → `SCHEMA_TYPE_UNSUPPORTED`. Sanitized
+  name collision (including with a key column, `_eid`, or `_timestamp`) →
+  `COLUMN_NAME_COLLISION`.
 - **Partial `execute_query` results** — `success: true` can still mean
   `data.status: "partial"`. Honor `sampled` even when `status` is `completed`.
   See **Reading `execute_query` results**.
