@@ -64,6 +64,11 @@ After connect-external-system (Connect)?
     set entities + schedule + how → save_workflow_bundle → deploy_workflow.
     Or `confirm_connector_entity_selection` (PKO fan-out per entity).
     Assessor fires the trigger. Do not add a scheduler. Do not pull without a workflow.
+  → catalog packages with `workflow_runtime: "catalog_sync"` (today
+    `audience-view` in unit tests): one concrete `sync_entity` on the
+    connection (not `all` / `*`), then save + deploy. Deploy registers LeoCron.
+    `run_trigger` can force a tick. See **`connect-external-system`** scheduled
+    catalog sources. Packages that omit the flag stay connection-test only.
   → mongodb-source / postgres: `confirm_connector_entity_selection` (PKO fan-out).
     Postgres: prefer this over the database-cdc template.
   → mysql-source / mysql: confirm is not a MySQL path — start at
@@ -221,10 +226,11 @@ An approval sits on an existing flow, after another node. The file needs `name`,
 node sets `upstream_entity_id` to the approval id, `upstream_entity_type` to
 `approvals`, and `upstream_label` to `"approved"`. One approved edge is enough.
 A rejected edge stays unset until someone adds it. An approval cannot be the
-head of the flow. `remove_files` may list `approvals/{id}.json`. New flows put
-that file in `save_workflow_bundle`. `patch_workflow_graph` is only for a small
-edit on a flow already open in Studio (`add_node` with
-`entity_type: "approvals"` and `connect_nodes_labeled` with label `approved`).
+head of the flow. `remove_files` may list `approvals/{id}.json` or
+`quality-rules/{quality_rule_id}.json`. New flows put that file in
+`save_workflow_bundle`. `patch_workflow_graph` is only for a small edit on a
+flow already open in Studio (`add_node` with `entity_type: "approvals"` and
+`connect_nodes_labeled` with label `approved`).
 
 When the project is **GitHub-attached**, the **repo is source of truth**: edit
 locally, commit, then sync to the Loxtep project (`save_workflow_bundle` and/or
@@ -668,8 +674,12 @@ silent drop. Preview (`loxtep_build` `preview_transform` and
 `POST /workflows/projects/{project_id}/preview/transformation`) returns those
 labelled refusals as `transformed_event: null` and
 `errors: [{ message, code, field }]` (REST HTTP 200) instead of a generic
-failure or 500. `explode_array` cannot zip parallel arrays: it splits one array
-field and copies the others whole.
+failure or 500. MCP `preview_transform` takes optional `instance_id` and, when
+`transform_config` is omitted, reads the saved node from that instance workspace
+(the same workspace `get_workflow_graph` reads). Omit `instance_id` to use the
+session or project binding; an ambiguous dedicated instance is refused. REST
+preview has no instance selection. `explode_array` cannot zip parallel arrays:
+it splits one array field and copies the others whole.
 
 **`explode_array`** — one event per element of a single array field. Set
 `operation_config.on_empty` (`drop` | `keep_original` | `error`); it is required
@@ -681,11 +691,12 @@ and has no default. Missing or unknown `on_empty` is refused at validation
 `keep_original`: the source event passes through unchanged. `error`: refused
 with `EMPTY_ARRAY` (event goes to the error path). A non-array `field` fails the
 event (`INVALID_TYPE`); it does not pass through with `errors[]`.
-`preview_transform` (same REST preview route): `drop` on empty →
-`transformed_events: []`, `event_count: 0`; `keep_original` → the source event
-as the one `transformed_events` item; `error`, `INVALID_TYPE`, and missing
-`on_empty` throw (`success: false`; REST 422). `TransformService` wraps those
-runtime `ExplodeArrayError` codes as `EXECUTION_ERROR`. Minimal config:
+`preview_transform` (MCP optional `instance_id`; REST preview has no instance
+selection): `drop` on empty → `transformed_events: []`, `event_count: 0`;
+`keep_original` → the source event as the one `transformed_events` item;
+`error`, `INVALID_TYPE`, and missing `on_empty` throw (`success: false`; REST
+422). `TransformService` wraps those runtime `ExplodeArrayError` codes as
+`EXECUTION_ERROR`. Minimal config:
 
 ```json
 {
@@ -708,7 +719,11 @@ transforms, not Store projections):
 **Shape:** enrichment workflow with `trigger.query_trigger` (no
 `data-product-trigger`, no `sql_materialize` transform — that type was removed).
 Deploy registers the instance producer; rows land on the first-hop / sink queue
-and follow the normal rstreams → transform-to-iceberg path.
+and follow the normal rstreams → transform-to-iceberg path. Pin every current
+product the SELECT reads: `data_product_id` plus optional
+`input_data_product_ids` (unique UUIDs; must not include `data_product_id`).
+Scheduled materialize and `run_query_trigger` withdraw sink keys the SELECT no
+longer returns. Preview does not write.
 
 **Unique identifier (refuse the call):** `preview_query_trigger` and
 `run_query_trigger` concatenate the source values named by `primary_key` with
@@ -729,10 +744,18 @@ flags is rejected. Do not invent a uniqueness column, fill in a missing value,
 or coerce an empty date to `1970-01-01` / unix 0.
 
 1. Author an enrichment workflow with
-   `trigger.query_trigger: { data_product_id, query: "SELECT city, obs_date, temp_max FROM ...", primary_key: ["city","obs_date"], schedule?: "rate(1 hour)" }`.
+   `trigger.query_trigger: { data_product_id, input_data_product_ids?: [other current product UUIDs the SELECT reads], query: "SELECT city, obs_date, temp_max FROM ...", primary_key: ["city","obs_date"], schedule?: "rate(1 hour)" }`.
    `primary_key` names source values concatenated into `lx__id`. Do not SELECT
    an `id` column as the key. `_eid` is only the queue event id — never the
-   business key.
+   business key. `input_data_product_ids` must not include `data_product_id` or
+   duplicates. At registration/deploy every warehouse table the SQL reads must
+   be pinned (`data_product_id` or `input_data_product_ids`), else
+   `Warehouse table "<name>" is data product <id> and was not pinned. Include <id> in input_data_product_ids.`
+   An unused pin fails:
+   `Pinned data product <id> is not read by the SQL. Remove <id> from input_data_product_ids or reference its warehouse table.`
+   The primary product must be read:
+   `Primary data product <id> is not read by the SQL.` Deploy records
+   `derives_from` lineage from the sink to each pinned input.
 2. Template: https://github.com/LoxtepInc/loxtep-project-template
    (`templates/workflows/sql-query-enrichment/`).
 3. Sink is a normal queue-backed data product. Deploy binds the queue only.
@@ -742,19 +765,33 @@ or coerce an empty date to `1970-01-01` / unix 0.
    until config sync succeeds.
 4. **`save_workflow_bundle`** → **`deploy_workflow`** (registers query_trigger
    producer, not shared `transformers-*`). Enable Iceberg on each source you
-   will scan before running the query.
+   will scan before running the query. Existing query-trigger workflows must be
+   redeployed after this release so the sink is baked into `warehouse_tables`.
 5. **`preview_query_trigger`** (dry SELECT sample) then **`run_query_trigger`**
-   (emit rows to the sink queue) or wait for the cron schedule. Both refuse
-   unless every source value that would go into `lx__id` is already a non-empty
-   scalar on each row. Both also refuse a warehouse read whose `status` is not
+   (emit rows to the sink queue) or wait for the cron schedule. Both read the
+   workflow from the selected instance workspace. Optional `instance_id` picks
+   it; omitted uses the session or project binding. Load failure:
+   `Failed to load workflow <id> on instance <id|(none)>`. Both refuse unless
+   every source value that would go into `lx__id` is already a non-empty scalar
+   on each row. Both also refuse a warehouse read whose `status` is not
    `completed`: a parquet-fallback **partial** Iceberg read is
    `SQL preview refused a partial Iceberg read` (preview) or
    `Query trigger inspect refused a partial Iceberg read` (run) — the bot is not
    triggered. Other non-completed statuses (failed timeout, DuckDB
    `memory limit exceeded` as `query_error`, cancelled) return
    `SQL preview failed` / `Query trigger inspect failed` with the warehouse
-   `error` string as `message`.
-6. Verify with **`execute_query`** on the sink data product.
+   `error` string as `message`. Preview does not write. Scheduled materialize
+   and `run_query_trigger` add or update rows by `lx__id` and withdraw sink keys
+   the SELECT no longer returns (`deleted: true`). An empty SELECT withdraws
+   every sink key. Withdrawal is refused after skipped rows
+   (`refusing to withdraw sink keys after an incomplete identity set`). The run
+   does not wipe Iceberg and does not reload the sink queue. If the sink is not
+   a queryable table in the baked catalog:
+   `sql_materialize sink <id> is not a queryable table in the baked warehouse catalog; redeploy the workflow`
+   or
+   `sql_materialize withdrawal for sink <id> requires warehouse_tables baked at deploy`.
+6. Verify with **`execute_query`** on the sink data product. Keys the SELECT no
+   longer returns are withdrawn, not left in place.
 
 Glossary: **Projection** (entity Store) ≠ **SQL derivation** (`query_trigger`) ≠
 **per-event transform** (`filter` / `map` / …).
@@ -947,7 +984,9 @@ binding rows). Unset or blank on the instance is **env missing** (empty Products
 peer list; do not invent `prod`). Aliases only: `staging`→`stage`,
 `production`→`prod`. Deploy fails closed when connection bindings, product
 `environment_key`, a declared catalog sibling environment, or a declared webhook
-ingress binding disagree with the target instance’s `environment_key`.
+ingress binding disagree with the target instance’s `environment_key`, except
+the already-applied runtime-binding case in **`loxtep-deployments`**
+(Cross-environment consumption).
 
 ### Set / clear environment_key
 
@@ -991,12 +1030,23 @@ omitted. That default is a convenience, not a closed vocabulary.
 - `project_id` (required) — UUID of the project containing the workflow.
 - `workflow_id` (required) — UUID of the specific workflow to deploy.
 - `instance_id` (required) — UUID of the target runtime instance.
+- `expected_workspace_revision` (optional) — `sha256:` plus 64 hex digits. Pass
+  `workspace_revision` from `get_workflow_graph` for this same instance. Do not
+  pass `deployment.workspace_revision` (the previously deployed definition).
+  When set, the tool skips its own “already in progress” pre-check;
+  `POST /workflows/deployments` owns revision checks and conflicts. A
+  `success: false` body from that POST is a tool error.
 - `force_redeploy` (optional, default `false`) — Override an existing
-  in-progress deployment for this workflow.
+  in-progress deployment for this workflow on the target instance.
 - `skip_validation` (optional, default `false`) — Skip code bundle validation
   (use during development only).
 
 **What deployment does:**
+
+Deploy materializes the executable bundle from the selected instance workspace
+(not a stale generated bundle or project-wide transformations). Unpinned shared
+legacy workflows with no workspace root stay on the legacy path and do not claim
+a verified revision.
 
 1. Creates a **microservice identifier** (namespace):
    `{instance_id_8}-{project_id_8}-{workflow_id_8}` (first 8 chars of each UUID,
@@ -1059,7 +1109,15 @@ and queue to target:
    to the latest deployment row only, then reports the deploy as failed. A
    LeoCron bot (`sweep-never-started-deployments`, every 5 minutes) also marks
    those stale rows without a poll. Poll paths still apply the same check on
-   read.
+   read. REST `POST /workflows/deployments` (and MCP `deploy_workflow` when
+   `expected_workspace_revision` is set) also applies that never-started check
+   to conflicting `pending` or `in_progress` rows for this workflow on the
+   target instance, then accepts the new deploy. A live row in that scope
+   returns error code `DEPLOYMENT_IN_PROGRESS` with the blocking
+   `deployment_id`. MCP `deploy_workflow` with `force_redeploy` false and no
+   `expected_workspace_revision` returns the existing row as already in progress
+   and does not fail stale never-started rows. A pending or in_progress
+   deployment of the same workflow on another instance does not block.
 5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
    returns the deployed bot ID and queue names
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
@@ -1146,12 +1204,12 @@ Notes:
 | 2    | Which org?                                  | `loxtep_session`   | `get_current_organization`                                                                                                                                                                                                        | organization                                    | —                                                                                                                                        |
 | 3    | List/create/update/delete projects + status | `loxtep_workspace` | `list_projects`, `get_project`, `create_project`, `update_project`, `delete_project`, `get_project_workspace_status`, `list_project_changes`, `plan_project_materialization`                                                      | organization                                    | `name`, `instance_id` when two or more dedicated instances exist, ids, materialization_plan                                              |
 | 4    | Templates                                   | `loxtep_connect`   | `list_templates`, `get_template`, `apply_template`                                                                                                                                                                                | organization / **project** for `apply_template` | `apply_template`: `project_id`, `template_type`, `template_slug`                                                                         |
-| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle` also takes optional `instance_id`                                                                   |
+| 5    | Workflows                                   | `loxtep_build`     | `get_entity_schemas`, `save_workflow_bundle`, `list_workflows`, `get_workflow`, `get_workflow_graph`, `preview_transform`, `create_workflow`, `update_workflow`, `delete_workflow`, `patch_workflow_graph` (Studio UI edits only) | **project**                                     | `project_id`; `save_workflow_bundle`, `preview_transform`, and `get_workflow_graph` also take optional `instance_id`                     |
 | 6    | Existing Trigger/Target connections         | `loxtep_build`     | `list_triggers`/`list_targets`, `get_*`, `update_*`, `delete_*`, `test_*`                                                                                                                                                         | **project**                                     | `project_id` — new tails via bundle, not create\_\* ops                                                                                  |
-| 7    | Data products (inspect/update after deploy) | `loxtep_build`     | `list_data_products`, `get_data_product`, `get_lexicon`, `update_data_product`, `delete_data_product`                                                                                                                             | **project** or org per op                       | **Do not** `create_data_product` — author via bundle `data-products/{id}.json`                                                           |
+| 7    | Data products (inspect/update after deploy) | `loxtep_build`     | `list_data_products`, `get_data_product`, `get_lexicon`, `update_data_product`, `delete_data_product`, `archive_data_product`                                                                                                     | **project** or org per op                       | **Do not** `create_data_product` — author via bundle `data-products/{id}.json`                                                           |
 | 8    | Delivery (outbound)                         | `loxtep_build`     | `get_entity_schemas` (`pattern: "delivery"`), `save_workflow_bundle`, `list_workflows`, `list_delivery_grants` / `get_delivery_grant` / `save_delivery_grant` / `update_delivery_grant`, `deploy_workflow`                        | **project** (grants list/get are org-scoped)    | DPT head + Target `connections/{id}.json` + `connector_id` + `delivery_config`; grant before deploy; list workflows via `list_workflows` |
 | 9    | Deploy project                              | `loxtep_build`     | `deploy_project`                                                                                                                                                                                                                  | **project**                                     | `project_id`, `instance_id`, optional `force_redeploy`                                                                                   |
-| 9b   | Deploy single workflow                      | `loxtep_build`     | `deploy_workflow`                                                                                                                                                                                                                 | **project**                                     | `project_id`, `workflow_id`, `instance_id`, optional `force_redeploy`, `skip_validation`                                                 |
+| 9b   | Deploy single workflow                      | `loxtep_build`     | `deploy_workflow`                                                                                                                                                                                                                 | **project**                                     | `project_id`, `workflow_id`, `instance_id`, optional `force_redeploy`, `skip_validation`, `expected_workspace_revision`                  |
 | 10   | List/get deployments                        | `loxtep_observe`   | `list_deployments`, `get_deployment`                                                                                                                                                                                              | **organization**                                | `deployment_id`, optional filters                                                                                                        |
 | 11   | Runtime mapping                             | `loxtep_build`     | `get_runtime_mapping`                                                                                                                                                                                                             | **project**                                     | `workflow_id`, `project_id`                                                                                                              |
 | 12   | Save a node source checkpoint               | `loxtep_observe`   | `set_node_checkpoint`                                                                                                                                                                                                             | **organization**                                | `instance_id`, `bot_id`, `confirm: true`, MongoDB `expected_revision` + `position`, or one queue `position` + `expected_checkpoint`      |
@@ -1295,11 +1353,14 @@ Set these on the **entity JSON** (bundle file), then `save_workflow_bundle` →
 `deploy_workflow`. `get_entity_schemas` lists the same fields. A set value that
 deploy cannot honor **fails the deploy** — it does not warn and default.
 
-| Field                                          | Valid values                                          | What it controls                       |
-| ---------------------------------------------- | ----------------------------------------------------- | -------------------------------------- |
-| `runtime_settings.event_writer.transport_mode` | `default`, `fast`, `volume`                           | Event output and error write transport |
-| `batch_size`                                   | integer **1–10000**                                   | Events per runtime handler call        |
-| `runtime_memory_mb`                            | **256**, **512**, **1024**, **2048**, or **`custom`** | Runtime memory tier                    |
+| Field                                             | Valid values                                          | What it controls                                                                                                       |
+| ------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `runtime_settings.event_writer.transport_mode`    | `default`, `fast`, `volume`                           | Event output and error write transport                                                                                 |
+| `runtime_settings.event_writer.chunk_bytes`       | integer, minimum 1                                    | Durable-mode file target size in bytes (`s3Opts.size`). Unset uses the platform default                                |
+| `runtime_settings.event_writer.flush_ms`          | integer, minimum 1                                    | Durable-mode flush interval in milliseconds (`s3Opts.time` and `chunkTime`). Unset flushes once at the end of each run |
+| `runtime_settings.event_writer.sections_per_file` | integer, minimum 1                                    | Durable-mode sections per file (`s3Opts.sectionCount`). Unset uses the platform default                                |
+| `batch_size`                                      | integer **1–10000**                                   | Events per runtime handler call                                                                                        |
+| `runtime_memory_mb`                               | **256**, **512**, **1024**, **2048**, or **`custom`** | Runtime memory tier                                                                                                    |
 
 Transport modes have deliberate tradeoffs: `default` is durable, balanced, and
 recommended; `fast` has the lowest latency but may cost more; `volume` is for
@@ -1309,10 +1370,14 @@ Omitting it selects `default`.
 
 ### Where to put the fields
 
-Put `runtime_settings.event_writer.transport_mode` at the top level of
-`connections/{id}.json` or `transformations/{id}.json`. CLI workflow scaffolds
-accept `--transport-mode default|fast|volume`. MCP agents read the accepted
-shape from `get_entity_schemas`, then persist it with `save_workflow_bundle`.
+Put `runtime_settings.event_writer` (`transport_mode`, and the durable-mode
+flush fields `chunk_bytes`, `flush_ms`, `sections_per_file`) at the **top
+level** of `transformations/{id}.json`. On a connection, put the same object at
+`configuration.runtime_settings.event_writer` in `connections/{id}.json` —
+deploy flattens `configuration` into the runtime entity config and does not copy
+a connection's top-level `runtime_settings`. CLI workflow scaffolds accept
+`--transport-mode default|fast|volume`. MCP agents read the accepted shape from
+`get_entity_schemas`, then persist it with `save_workflow_bundle`.
 
 | Entity         | Batch/memory location                                                                                                                                    | Unset `batch_size` | Unset `runtime_memory_mb`                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1486,8 +1551,11 @@ schema rejects unknown top-level properties. Use `ingestion_config`.
   `reindex_workspace` accepts optional `instance_id` and passes it to the same
   resolve as Studio / POST reindex. `get_workflow_graph` takes optional
   `instance_id` and opens that workspace through `openProjectWorkspaceStorage`
-  (`GetWorkflowGraphTool` in `platform-backend/ai/lib/tools/workflows.ts`).
-  `patch_workflow_graph` does not take `instance_id`. It calls
+  (`GetWorkflowGraphTool` in `platform-backend/ai/lib/tools/workflows.ts`). The
+  graph includes `workspace_revision` (digest of the workflow root plus
+  flow-scoped graph entities; not a Git commit) and
+  `deployment.workspace_revision` (that digest as applied, or null if
+  unverified). `patch_workflow_graph` does not take `instance_id`. It calls
   `CustomerWorkspaceService.patchWorkflowGraph` on the service the tool already
   holds. Studio sends the selected instance on workspace HTTP calls, the same
   instance it deploys to and observes. On an unbound project in an org with two

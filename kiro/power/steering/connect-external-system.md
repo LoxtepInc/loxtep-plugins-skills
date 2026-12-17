@@ -46,6 +46,7 @@ Ask before any mutating step. Do not treat inspection as permission to write.
 | `get_oauth_url` without `connector_id`        | yes (creates connector)                                                                                                                                                              | `connectors:read`             | MCP                                                          |
 | `capture_samples`                             | yes (bounded source rows into metadata)                                                                                                                                              | `connectors:read`             | MCP / CLI / SDK / REST                                       |
 | `reset_backfill`                              | yes (one paused MongoDB backfill checkpoint)                                                                                                                                         | `workflows:update`            | MCP `loxtep_build` / CLI / SDK / REST (pause via Observe UI) |
+| `run_trigger`                                 | yes (one LeoCron `executeNow` tick)                                                                                                                                                  | `workflows:execute`           | MCP `loxtep_build`                                           |
 | `confirm_connector_entity_selection`          | yes (starts PKO ingest design/deploy)                                                                                                                                                | `connectors:write`            | MCP                                                          |
 | `delete_connector`                            | yes (soft-delete; owner only; blocked if in use)                                                                                                                                     | `connectors:write` + approval | MCP                                                          |
 | `run_connector_action`                        | yes (third-party side effect)                                                                                                                                                        | `connectors:write` + approval | MCP                                                          |
@@ -320,8 +321,8 @@ hostname policy; do not disable verification.
 MongoDB connection TLS/CA stay on the **org connector**. Workflow deploy can
 inherit that trust onto the connection without copying CA PEMs into workspace
 files. Per-instance source policy (CDC filters, `exclude_collections`, and
-similar) belongs on connection `configuration.source_settings`, not on
-connector credentials. Do not put `tls.ca`, URIs, or `custom_settings` in a
+similar) belongs on connection `configuration.source_settings`, not on connector
+credentials. Do not put `tls.ca`, URIs, or `custom_settings` in a
 source-settings overlay. See
 [`docs/workflows/instance-source-settings.md`](../../../docs/workflows/instance-source-settings.md).
 A platform server release that includes that resolver is required before
@@ -505,6 +506,14 @@ whole-catalog sync. They are not looked up as names in that list. An empty
 that omit `supported_entities` use `fileSpecs` keys as that list, and the same
 `all` / `*` values pass. `resolveEntitiesToSync` is unchanged: `*` is not its
 all-token.
+
+For packages that opt in to scheduled catalog ingest
+(`connector_package.workflow_runtime: "catalog_sync"`), deploy looks up
+`sync_plan.entities[sync_entity]` and does **not** treat `all` / `*` as a
+whole-catalog token. Those values fail at deploy
+(`has no sync_plan entity "all"` / `"*"`). Graph save can still accept them. One
+concrete entity per connection. See **Scheduled catalog workflow sources**
+below.
 
 ```json
 {
@@ -789,6 +798,55 @@ probe is a no-op pass) → **`data-workflows`**. Post-deploy bootstrap:
 `list_templates` / `get_template` → `apply_template` with `project_id`,
 `template_type`, `template_slug`. Review via `get_workflow_graph` before deploy.
 
+### Flow — scheduled catalog source (`catalog_sync`)
+
+Only packages that set `connector_package.workflow_runtime: "catalog_sync"` (and
+`use_catalog_runtime: true`). Today the unit tests and template opt-in use
+`audience-view` (package version `1.1.0` in tests). Packages that omit the flag
+stay Test-only for scheduled ingest.
+
+| Step | Action                                       | Tool             | `operation`                                                       |
+| ---- | -------------------------------------------- | ---------------- | ----------------------------------------------------------------- |
+| 1    | Discover types                               | `loxtep_connect` | `list_connector_types`                                            |
+| 2    | Create / OAuth connector                     | `loxtep_connect` | `create_connector` or `get_oauth_url`                             |
+| 3    | Test                                         | `loxtep_connect` | `test_connector`                                                  |
+| 4    | Compose ingest workflow; one concrete entity | `loxtep_build`   | `save_workflow_bundle` (`sync_entity` names a `sync_plan` entity) |
+| 5    | Deploy (embeds package; registers LeoCron)   | `loxtep_build`   | `deploy_workflow`                                                 |
+| 6    | Optional: force one tick                     | `loxtep_build`   | `run_trigger` (`connection_id`)                                   |
+
+Do not use MCP `reset_backfill` for this path. To re-backfill, set
+`backfill_reset_token` on the connection and **redeploy**.
+
+## Scheduled catalog workflow sources
+
+A catalog connector package (`use_catalog_runtime: true`) is a scheduled
+workflow source only when it also sets
+`connector_package.workflow_runtime: "catalog_sync"`
+(`packageOptsIntoWorkflowRuntime` in
+`platform-backend/_core/src/connectors/catalog/catalog-workflow-runtime.ts`).
+Packages that omit the flag are left untouched at deploy: no `catalog_runtime`
+on the connection, no LeoCron schedule from this path (unit test: "leaves
+packages that do not opt in untouched"). `run_trigger` still rejects them
+(`This connection cannot be run on demand`; unit test uses Shopify). Native
+schedule types (`rest-api`, file-transfer, MongoDB / Postgres / MySQL sources)
+keep their own runtimes and are not this path.
+
+This repo does not ship the AudienceView template JSON. Unit tests use slug
+`audience-view` and `package_version` `1.1.0`. The package that opts in is
+`LoxtepInc/loxtep-project-template` `templates/connectors/audience-view`
+(version 1.1.0). These notes are from development code and unit tests, not
+captured from a live instance (unverified).
+
+| Topic               | What the code does                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Opt-in**          | Both `use_catalog_runtime: true` and `workflow_runtime: "catalog_sync"`. Outbound connections skip this path.                                                                                                                                                                                                                                                                                              |
+| **`sync_entity`**   | Required; must be a key on `sync_plan.entities`. Deploy errors: `Catalog connector "<slug>" needs sync_entity on the workflow connection`; `has no sync_plan entity "<x>" (have: …)`; `uses unknown action "<key>"`. `all` / `*` fail that lookup. One entity per connection. Graph save still allows `all` / `*` (`validateConnectionSyncEntities`).                                                      |
+| **Schedule**        | Deploy embeds `catalog_runtime` on the connection and registers the connection's `schedule` on LeoCron (`registerConnectionNode` when `isCatalogSource`).                                                                                                                                                                                                                                                  |
+| **`run_trigger`**   | Accepts opted-in catalog connections (`RunTriggerNowTool`). The workflow must already be deployed. Other types still get `This connection cannot be run on demand`.                                                                                                                                                                                                                                        |
+| **Watermark**       | First tick with no checkpoint pages from the package `backfill_start` (`window_page` default `1900-01-01T00:00:00.000`). Later ticks resume the saved cursor. Checkpoint `{cursor, last_sync_at, caught_up, package_version}` in native store namespace `incremental`, key `connection_id:entity`, saved only after producer flush. Paging stops when caught up or the Lambda time budget is low.          |
+| **Re-backfill**     | Set `backfill_reset_token` on the connection (`backfill_reset_token`, `ingestion_config.backfill_reset_token`, or `configuration.backfill_reset_token`) and **redeploy** so the token is on the bot's embedded config. A first-ever token on a connection that already has a checkpoint drops the saved cursor once. MongoDB MCP `reset_backfill` does **not** apply (namespace `backfill`, MongoDB-only). |
+| **Template change** | The package is copied onto the connection at deploy. A template/package change takes effect only after the workflow is redeployed. The runtime Lambda does not read the template bucket.                                                                                                                                                                                                                   |
+
 ## MCP mapping
 
 | User intent                            | Tool             | `operation`                                                                         | Scope        |
@@ -804,6 +862,7 @@ probe is a no-op pass) → **`data-workflows`**. Post-deploy bootstrap:
 | Async MongoDB discovery (customer-VPC) | REST only        | `POST /connectors/connectors/{id}/discovery` then `GET .../discovery-jobs/{job_id}` | organization |
 | Confirm entity selection (PKO fan-out) | `loxtep_connect` | `confirm_connector_entity_selection`                                                | organization |
 | Apply template                         | `loxtep_connect` | `apply_template`                                                                    | **project**  |
+| Force a scheduled connection run       | `loxtep_build`   | `run_trigger`                                                                       | **project**  |
 | Reset a paused MongoDB backfill        | `loxtep_build`   | `reset_backfill`                                                                    | **project**  |
 
 ## SDK and CLI (actual methods)
@@ -848,7 +907,10 @@ Observe and writes that same item back with the top-level cursor and each
 collection's `backfill_cursor` and `completed` flag removed. `last_sync_at` and
 resume tokens stay. It does not invoke the runner, and it never deletes a `cdc:`
 checkpoint, a snapshot cursor, or a lookup layout. When no backfill checkpoint
-is stored, the call still succeeds and does not create one. Optional
+is stored, the call still succeeds and does not create one. It does **not**
+clear a catalog_sync incremental checkpoint (`namespace` `incremental`, key
+`connection_id:entity`). For those connections use `backfill_reset_token` and
+redeploy (see **Scheduled catalog workflow sources**). Optional
 `rebaseline_config_hash` rewrites the stored hash from the runner's live entity
 config only when a checkpoint already exists. If several deployed instances
 match, pass `instance_id`.
@@ -900,7 +962,14 @@ codes as read from the shipped handler, unverified against a live environment.
     The same error is thrown onto the error queue; streaming does not start.
 - **Pull without a workflow** — After Test on rest-api / file-transfer, compose
   from `connector-ingestion`, then **`save_workflow_bundle`** +
-  **`deploy_workflow`** only with user authorization.
+  **`deploy_workflow`** only with user authorization. Catalog packages with
+  `workflow_runtime: "catalog_sync"` use the same save + deploy path, with one
+  concrete `sync_entity` (not `all` / `*`).
+- **`run_trigger` on a catalog connector that did not opt in** — still
+  `This connection cannot be run on demand`. Only `catalog_sync` packages (plus
+  native pull/poll types) pass the type gate.
+- **`reset_backfill` is MongoDB-only** — it does not restart a catalog_sync
+  watermark. Set `backfill_reset_token` on the connection and redeploy.
 - **`file-transfer` / SFTP:** prefer credentials on the **org connector**
   (`update_connector`). Deploy hydrates transport / authentication / fileSpecs /
   `credential_parameter_store_refs` onto the connection `entity_config` by
@@ -944,7 +1013,10 @@ codes as read from the shipped handler, unverified against a live environment.
 - CLI cannot create/get/update connectors or pass `instance_id` to test.
 - MCP has no pause operation for a workflow runner bot. Pause it in the Loxtep
   app UI (Observe → Catalog → select the bot → Actions → Pause Bots) before
-  `reset_backfill`.
+  `reset_backfill`. That reset does not apply to catalog_sync checkpoints.
+- Catalog_sync `backfill_reset_token` is read from the deployed connection
+  config. Changing it in the workspace without a redeploy does not drop the
+  cursor.
 - SDK `test` cannot pass `instance_id`.
 - Shared `connectors-*` workers stay off-VPC. Every private connector function
   (`connectors-private-256`, `512`, `1024`, `2048`, and the custom private
@@ -1014,6 +1086,9 @@ permissions:
   `platform-backend/connectors/lib/private-connection-probe-invoke.ts`
 - Deploy routing: `connectionRequiresCustomerVpc` in
   `platform-backend/workflows/lib/connection-runtime-registration.ts`
+- Catalog scheduled sources: `catalog-workflow-runtime.ts`,
+  `catalog-connection-runtime.ts`, `catalog-source-ingestion.ts`,
+  `RunTriggerNowTool` in `platform-backend/ai/lib/tools/connections.ts`
 
 ## Auth
 
