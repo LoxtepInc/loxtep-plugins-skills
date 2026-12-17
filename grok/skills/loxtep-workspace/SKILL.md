@@ -159,21 +159,27 @@ operations do not take it. Project operations that require `instance_id`:
 `deploy_project`, `deploy_workflow`, `restore_version`,
 `set_connection_instance_binding`, `transition_partitions`. Project operations
 that take an optional `instance_id`: `archive_workflow`, `get_workflow_graph`,
-`list_connection_instance_bindings`, `list_workflows`, `reindex_workspace`,
-`reset_backfill`, `save_delivery_grant`, `save_workflow_bundle`,
-`update_delivery_grant`. `list_workflows` reads the workflow definitions in the
-selected instance workspace, the same definitions `get_workflow_graph` reads. A
-failed read, or an `environment_key` that does not match that instance, is an
-error that names the repair. Pass `instance_id` from
+`list_connection_instance_bindings`, `list_workflows`, `preview_transform`,
+`reindex_workspace`, `reset_backfill`, `save_delivery_grant`,
+`save_workflow_bundle`, `update_delivery_grant`. `list_workflows` reads the
+workflow definitions in the selected instance workspace, the same definitions
+`get_workflow_graph` reads. A failed read, or an `environment_key` that does not
+match that instance, is an error that names the repair. Pass `instance_id` from
 `get_project_workspace_status`. `reindex_workspace` rebuilds the search index
 from those definitions and does not create them. `create_project` takes an
 optional `instance_id`. `get_project_workspace_status` accepts an optional
 `instance_id` only inside `local_hint`. A session bind (`X-Loxtep-Project-Id`
 and `X-Loxtep-Instance-Id`, or `loxtep_session` `bind_workspace`) is inherited
 when `project_id` or `instance_id` is omitted. An explicit argument overrides
-the bind for that call. A partial pin, a header that disagrees with the stored
-session, or another organization's project or instance fails the call. Any
-instance in the organization that is not deleted may be bound. Each instance
+the bind for that call. A project header without an instance header fails the
+call
+(`Workspace bind requires both X-Loxtep-Project-Id and X-Loxtep-Instance-Id. Refusing to guess the missing pin.`).
+A lone `X-Loxtep-Instance-Id` is the platform request instance: it must be a
+UUID, it is checked against the organization, and it does not set `project_id`.
+A blank header fails. A non-UUID lone instance header fails
+(`X-Loxtep-Instance-Id must be a UUID.`). A header that disagrees with the
+stored session, or another organization's project or instance, fails the call.
+Any instance in the organization that is not deleted may be bound. Each instance
 holds its own copy of the project workspace. A project in another organization
 is HTTP 403 `project_forbidden`
 (`Project is not in the authenticated organization`). An instance in another
