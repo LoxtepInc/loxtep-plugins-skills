@@ -7,6 +7,16 @@ schema, run queries, fetch results. Row-embedding **semantic search** is the
 same tool (`loxtep_query` → `semantic_search`) when the product has Iceberg row
 embeddings enabled.
 
+## Application instance queries (not this MCP tool)
+
+An application that queries with an **integration API token** is not
+`loxtep_query` → `execute_query`. An organization admin publishes a grant, then
+the app uses SDK `client.query.run` / `client.query.sql` / `client.table`
+(`@loxtep/sdk` 0.15.14+, Python `loxtep` 0.12.7+). See **`loxtep-sdk`**
+(Application SQL) and the guide **Let an application query an instance**.
+
+Do not invent MCP operations for grants or instance application SQL.
+
 ## When to use
 
 - “Run **SQL**”, “**list tables**”, “**schema** for table”, “**execute_query**”,

@@ -3,8 +3,9 @@ name: loxtep-analytics
 description:
   Use when the user wants SQL analytics over the mesh, SQL queries, list tables,
   table schema, execute query, poll query results, or row-embedding semantic
-  search. Customer MCP loxtep_query. User story S6. See
-  docs/skills-user-stories.md.
+  search. Customer MCP loxtep_query. Application instance SQL (grants,
+  query.run, client.table) is the loxtep-sdk skill, not this MCP tool. User
+  story S6. See docs/skills-user-stories.md.
 metadata:
   documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/claude/skills/loxtep-analytics/SKILL.md
 ---
@@ -17,6 +18,16 @@ metadata:
 schema, run queries, fetch results. Row-embedding **semantic search** is the
 same tool (`loxtep_query` → `semantic_search`) when the product has Iceberg row
 embeddings enabled.
+
+## Application instance queries (not this MCP tool)
+
+An application that queries with an **integration API token** is not
+`loxtep_query` → `execute_query`. An organization admin publishes a grant, then
+the app uses SDK `client.query.run` / `client.query.sql` / `client.table`
+(`@loxtep/sdk` 0.15.14+, Python `loxtep` 0.12.7+). See **`loxtep-sdk`**
+(Application SQL) and the guide **Let an application query an instance**.
+
+Do not invent MCP operations for grants or instance application SQL.
 
 ## When to use
 
