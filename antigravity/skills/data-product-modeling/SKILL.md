@@ -67,7 +67,7 @@ author bundle → deploy → verify with `get_data_product`.**
 | Origin      | External system ingestion                           | Derived from source DPs                                                                                             |
 | Workflow    | connector-ingestion, webhook, sdk (Trigger at head) | delivery workflow (`workflow_type: "delivery"`, `data-product-trigger` head, Target at tail, then a delivery grant) |
 | Trust level | Draft → validated                                   | Validated → delivery-ready                                                                                          |
-| UI route    | /source/data-products                               | /consumer/data-products                                                                                             |
+| UI route    | /products/catalog                                   | /products/projections                                                                                               |
 
 ### Terminology Note
 
