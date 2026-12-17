@@ -188,7 +188,11 @@ Writer `transport_mode` is available in the Node and Python SDKs:
 
 The same setting is available in authored workflow entity JSON at
 `runtime_settings.event_writer.transport_mode` and from the CLI with
-`--transport-mode default|fast|volume`. Omitting it selects `default`.
+`--transport-mode default|fast|volume`. Omitting it selects `default`. On a
+transformation, that object also accepts `chunk_bytes`, `flush_ms`, and
+`sections_per_file` (each an integer, minimum 1). Unset `flush_ms` flushes once
+at the end of each run. Unset `chunk_bytes` and `sections_per_file` use the
+platform default.
 
 ### Cache invalidation
 
@@ -422,8 +426,9 @@ loxtep proposals reject <id>
 ```
 
 Do not accept a `vocabulary_term` without a definition. Confidence on the
-proposal is business-field detection score, not glossary quality. Details:
-**`loxtep-semantic-layer`** (Vocabulary agent proposals).
+proposal is business-field detection score, not glossary quality.
+`list_semantic_proposals` `page_size` maximum is 100. `list_terms` maximum
+stays 200. Details: **`loxtep-semantic-layer`** (Vocabulary agent proposals).
 
 ## An approval step on a flow
 
