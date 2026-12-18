@@ -58,6 +58,17 @@ In lineage views:
 
 1. `list_domains` — browse domain taxonomy.
 2. `list_tags` — browse tags for filtering or UI.
+3. Org product-tag allow-list — `GET /semantic-layer/governed-product-tags`
+   (`catalog:read`). Empty `tags` means freeform tags. A non-empty list is
+   enforced on create/update: unknown tags return HTTP 400 `tag_not_allowed`
+   (`rejected_tags`, `allow_list`). Replace the list with
+   `PUT /semantic-layer/governed-product-tags` (`organizations:update`,
+   `{ "tags": string[] }`, max 200, 1–100 chars each).
+4. Catalog list filters on `GET /dataproducts/dataproducts`:
+   `certification_status=none|certified` and `tag=<exact tag>` (also
+   comma-separated `tags=`). `certification_status` is independent of
+   readiness. Deprecated/archived products cannot be `certified`
+   (`certification_not_allowed`).
 
 ## MCP mapping
 
@@ -78,6 +89,9 @@ In lineage views:
 - **Empty or sparse results** — Discovery/search tools may need
   platform-injected search/evidence services in the AI runtime; behavior can
   differ between local tests and production.
+- **`tag_not_allowed`** — the org allow-list is active and the product tag is
+  not an exact member. Read the allow-list before writing tags. Do not invent
+  tags when `allow_list_active` is true.
 - **`derives_from` / `depends_on` edge direction** — PROV orientation:
   `source_id` = derived product, `target_id` = upstream origin. Do not flip to
   “feeder → consumer”; that breaks Ready promotion lineage and cache
