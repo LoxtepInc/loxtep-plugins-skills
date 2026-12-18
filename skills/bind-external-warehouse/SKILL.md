@@ -64,7 +64,18 @@ overlay path. UniForm limits and no-Glue dual-write rules:
 }
 ```
 
-For Databricks, `database` is the Unity Catalog catalog name.
+For Databricks, `database` is the Unity Catalog catalog name. The UI labels that
+first-tier namespace **Catalog** (Databricks) or **Database** (Snowflake). The
+qualified name is `database.schema.table` (**Qualified name**).
+
+A bound product (`storage.backend` `external_warehouse`) uses inspector tabs
+**Details** (default), **Privileges**, **Sample**, and **Lineage**:
+
+- **Details** — Warehouse binding panel: engine, Read-only / Warehouse sink,
+  Catalog/Database, Qualified name, Connector, Health, Binding problem alert
+- **Privileges** — Warehouse access banner when health is not healthy
+- **Sample** — warehouse SQL sampling of the bound table
+- **Lineage** — declared lineage (not observed query history)
 
 Every data product MCP response includes `storage.backend` (e.g.
 `external_warehouse` vs `loxtep_iceberg` / `loxtep_queue`).
