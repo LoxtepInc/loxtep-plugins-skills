@@ -57,22 +57,38 @@ separate.
    suggestions at In Progress and required for Ready when the org policy blocks
    those gates.
 5. An authorized principal calls `approve_definition_proposal` for that exact
-   revision. Revising cancels the approval. `revise_shape_proposal` stores the
-   new revision against the Shape version applied now. Pass
-   `base_definition_revision` and evidence refs from the latest
-   `get_definition_evidence` revision. When the submitted base, the evidence
-   revision, and the applied version disagree, revise is refused before a review
-   task is opened and the message names each revision. Start a fresh proposal
-   with `submit_shape_proposal` and `base_definition_revision` set to the
-   applied revision. Leave the earlier proposal as it is. Revise does not apply
-   the proposal.
+   revision. For a shape proposal, that response (and
+   `POST /semantic-layer/product-definition` with `"action": "approve"`) includes
+   `field_control_change` (`{ before, after }`, each with `pii_fields`,
+   `masked_fields`, and `redacted_fields`) comparing the lists stored on the
+   product to the lists the next Shape would write, without writing the product.
+   A missing product schema gives empty `before` lists. If a stored control list
+   (`schema.pii_fields`, `schema.field_controls`,
+   `schema.field_controls.masked_fields`, or
+   `schema.field_controls.redacted_fields`) is present and malformed (not an
+   object / not an array of non-empty field names), approval fails with
+   `malformed_schema` (HTTP 409 on REST) and stays pending. Semantic-binding
+   proposals do not return `field_control_change`. PII vs product sensitivity
+   (`classification` / `sensitivity_tier`): see
+   [Field handling across Shape versions](../../../docs/concepts/shape-application-catalog-snapshot.md#field-handling-across-shape-versions).
+   Checked against source and unit tests, not a live API. Revising cancels the
+   approval. `revise_shape_proposal` stores the new revision against the Shape
+   version applied now. Pass `base_definition_revision` and evidence refs from
+   the latest `get_definition_evidence` revision. When the submitted base, the
+   evidence revision, and the applied version disagree, revise is refused before
+   a review task is opened and the message names each revision. Start a fresh
+   proposal with `submit_shape_proposal` and `base_definition_revision` set to
+   the applied revision. Leave the earlier proposal as it is. Revise does not
+   apply the proposal.
 6. `apply_definition_proposal`. The response includes `catalog_snapshot`.
    `schema.key` there is the storage key. The version this product pins is
    published with `status` `active` on `domain_schema_versions`. Other versions
    and other products keep their status and pins. A version label that cannot be
    published throws, and the pin is not written. Retrying an applied revision
    rewrites that snapshot and does not create another shape. A shape apply does
-   not include `field_bindings`.
+   not include `field_bindings`. It does not return `field_control_change`. Apply
+   writes the `after` lists onto `schema.pii_fields`, `schema.sensitive_fields`,
+   `schema.field_controls`, and `governance.pii_fields`.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings. Semantic bindings do not write `schema.key`. Map
    each field with its full Shape path (`patch_context.account_key`,
