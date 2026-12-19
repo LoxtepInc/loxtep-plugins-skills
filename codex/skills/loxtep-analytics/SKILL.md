@@ -89,9 +89,14 @@ An event whose payload equals the stored row does not change `_eid` or
 bots are intentionally hidden from `list_observe_bots` / Observe cron /
 `trigger_bot` (404). Inspect with `get_iceberg_health` → `data_sync.queue_lag`
 (`writer_bot_id`, checkpoints; optional `error_count` / `paused` / `archived` /
-`last_error`). Recover with product-scoped `rebuild_iceberg_table` and
-`_metadata.skill_name: "data-workflows"` (clears that writer's error gate) — do
-not force-run the writer from Observe.
+`last_error`). `data_sync.queue_lag.status` is `caught_up` only when a committed
+Iceberg snapshot id exists. A writer checkpoint at the queue head with no
+snapshot id returns `unknown` with null `lag_events`/`lag_ms` and reason
+`pending_materialization`. Do not rebuild for `pending_materialization` alone —
+replay retained events via non-destructive `POST /observe/iceberg/backfill` with
+`start_checkpoint` `z/`. Reserve `rebuild_iceberg_table` (with
+`_metadata.skill_name: "data-workflows"`) for writer error-gate or table
+recovery — do not force-run the writer from Observe.
 
 **Event history** is an opt-in, append-only second table: one row per accepted
 event. Iceberg must already be enabled.
