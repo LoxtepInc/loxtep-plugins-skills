@@ -593,6 +593,19 @@ not reverse persisted schema or data changes.
   transformations. (From code and unit tests, not a live call.)
 - **`skip_validation`** on `deploy_workflow` bypasses pre-deploy validation
   (graph completeness, connection tests). Use only for known-good redeployments.
+- **Catalog `targetSchema` on `deploy_workflow`.** When no Shape is applied (no
+  `data_product_schema_applications` row) and the workflow entity `schema` is
+  present, deploy writes that `schema` to `data_products.schema` on insert and
+  redeploy. A `schema` that is not a JSON object fails deploy
+  (`DeployedCatalogSchemaError`). When an applied Shape exists, deploy does not
+  overwrite that snapshot. A missing catalog row, or a row with no `schema`
+  property, fails closed even when the workflow omits `targetSchema`. If
+  `targetSchema` is present and the string enums disagree with the catalog
+  `targetSchema`, or the catalog schema is not a JSON object, deploy fails
+  closed instead of keeping stale enums or replacing the Shape snapshot. Approve
+  a Shape version that includes the workflow `targetSchema`, then deploy again.
+  (From code and unit tests, not a live call.) See
+  [Shape, application, and catalog snapshot](https://github.com/LoxtepInc/loxtep/blob/development/docs/concepts/shape-application-catalog-snapshot.md#workflow-deploy-and-the-catalog-snapshot).
 - **Status values:** `deploy_workflow` returns status `requested`.
   `get_deployment` on that id reads `pending` immediately, then `in_progress`,
   then `deployed` or `failed`. A failed event emit and an early or precheck bot
