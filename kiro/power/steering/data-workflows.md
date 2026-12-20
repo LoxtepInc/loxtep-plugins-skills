@@ -507,6 +507,25 @@ loxtep deploy
      `update`/`replace` update then insert missing keys; other live rows insert
      and refresh changed conflicts; a `delete` that still carries a live
      document is written.
+   - **`mongodb-destination`** (alias `mongodb_destination`) is an outbound
+     Target: `connector_type: "mongodb-destination"`,
+     `connector_mode: "outbound"`. It runs in the customer VPC on
+     `connectors-private`. Credentials are SSM refs
+     (`custom_settings.connection_string`, optional `custom_settings.tls.ca`).
+     Set `configuration.custom_settings.database`. `delivery_config` keys:
+     `collection` (required); `key_fields` (default `["_id"]`; any other key
+     needs a unique non-partial index on exactly those fields, checked on every
+     batch); `revision_field` (default `"_loxtep_revision"`, cannot be a key
+     field); `soft_delete_field` (default `"_deleted"`, cannot be a key field);
+     `delivery_enabled` (default `false` — the reader registers paused until
+     `true`; if it is resumed while `false`, events fail to the error queue and
+     nothing is written). Execution is `single` or unset, or `partitioning` with
+     one instance per partition, `dynamic_fanout` off, and `key.fields` under
+     `key.` whose `on_missing` is not `"event_id"`. Deploy refuses every other
+     layout (`NodeExecutionValidationError`). Extended JSON event contract
+     (`upsert`, `patch`, `soft_delete`, `delete`), handoff via
+     `set_node_checkpoint`, rollback, and Stage verification:
+     [`docs/connectors/mongodb-destination.md`](../../../docs/connectors/mongodb-destination.md).
    - Optional transforms between head and Target. When present, the Target’s
      `upstream_entity_id` / `upstream_entity_type` must point at the last
      transform (not the trigger). Deploy registers source connections, then
@@ -1490,11 +1509,12 @@ Could not resolve connector network '{id}' at connectors-private-{memoryMb} ({wa
 ```
 
 A connection that requires a customer VPC (`network_binding` `customer_vpc` or
-`private`, `require_private_network: true`, or connector type `mongodb` /
-`mongodb-source`) registers on `connectors-private`. Unset stays **512 MB**
-(`connectors-private-512`). **256**, **512**, **1024**, and **2048** select that
-private tier. `"custom"` uses the `connectors_private` override and is not
-replaced with 512. Any other value throws:
+`private`, `require_private_network: true`, or connector type `mongodb`,
+`mongodb-source`, or `mongodb-destination` (`mongodb_destination`)) registers on
+`connectors-private`. Unset stays **512 MB** (`connectors-private-512`).
+**256**, **512**, **1024**, and **2048** select that private tier. `"custom"`
+uses the `connectors_private` override and is not replaced with 512. Any other
+value throws:
 
 ```text
 Customer-VPC connectors-private supports runtime_memory_mb 256, 512, 1024, 2048, or custom; requested {requested}

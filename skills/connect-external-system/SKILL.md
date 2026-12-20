@@ -171,11 +171,12 @@ Ask whether the source is reachable from the public internet.
 | Connector metadata `require_private_network: true`                                  | Private      |
 | Otherwise, and the catalog type is a public SaaS/API                                | Public       |
 
-`mongodb-source` / `mongodb` **workflow deploy** routes to `connectors-private`
-even without `network_binding`. Unset ingest stays `connectors-private-512`.
-`256`, `512`, `1024`, `2048`, and `custom` select that private size. The
-**org-connector test probe** uses the private worker only when `network_binding`
-is `customer_vpc`/`private` or `require_private_network` is true, and that probe
+`mongodb-source` / `mongodb` / `mongodb-destination` (`mongodb_destination`)
+**workflow deploy** routes to `connectors-private` even without
+`network_binding`. Unset ingest stays `connectors-private-512`. `256`, `512`,
+`1024`, `2048`, and `custom` select that private size. The **org-connector test
+probe** uses the private worker only when `network_binding` is
+`customer_vpc`/`private` or `require_private_network` is true, and that probe
 resolves `connectors-private-512`. Set `network_binding: "customer_vpc"` when
 the source is private so test and ingest use the same path.
 

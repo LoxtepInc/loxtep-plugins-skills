@@ -66,8 +66,8 @@ In lineage views:
    `{ "tags": string[] }`, max 200, 1–100 chars each).
 4. Catalog list filters on `GET /dataproducts/dataproducts`:
    `certification_status=none|certified` and `tag=<exact tag>` (also
-   comma-separated `tags=`). `certification_status` is independent of
-   readiness. Deprecated/archived products cannot be `certified`
+   comma-separated `tags=`). `certification_status` is independent of readiness.
+   Deprecated/archived products cannot be `certified`
    (`certification_not_allowed`).
 
 ## MCP mapping
