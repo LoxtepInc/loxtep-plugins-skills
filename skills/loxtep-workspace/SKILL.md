@@ -95,8 +95,14 @@ omitted. That default is a convenience, not a closed vocabulary.
 
 1. `list_versions` with `project_id`.
 2. `compare_versions` (optional) between current and target — pass `version_a`
-   (required, UUID) and `version_b` (optional, UUID or the literal `"current"`;
-   defaults to `"current"`).
+   (required, 7–40 hex Git commit SHA from `list_versions`; not a UUID, branch,
+   or tag) and `version_b` (optional, 7–40 hex Git commit SHA from
+   `list_versions` or the literal `"current"`; defaults to `"current"`; not a
+   UUID, branch, or tag). REST
+   `GET /workflows/projects/{project_id}/github/compare` enforces the same
+   `from` / `to` validation (HTTP 400 on a UUID, branch, or tag). A GitHub 404
+   on compare returns `github_compare_ref_not_found` (404) instead of
+   `github_repo_not_found`. Other GitHub endpoints keep `github_repo_not_found`.
 3. `create_snapshot` before destructive change.
 4. `restore_version` when approved. Restore uses the same `instance_id` gate as
    Pull. Callers must send the selected instance. With no instance selected,
@@ -105,13 +111,14 @@ omitted. That default is a convenience, not a closed vocabulary.
    calls it from `platform-frontend/src/helpers/api/versioning.ts`). With an
    instance selected, restore sends `instance_id` and `commit_sha` and writes
    that instance's workspace. Omitting `instance_id` is not a supported user
-   path. Hosted MCP `restore_version` requires `version_id` and `instance_id`
-   (UUID of the target instance). It forwards both to Pull (`commit_sha` +
-   `instance_id`) and restores into that instance's workspace bucket. A missing,
-   blank, or non-UUID `instance_id` fails validation. Pull `PostInputSchema`
-   requires `instance_id`; a missing, blank, or non-UUID value on Pull is HTTP
-   400 from validation. CLI/SDK Pull require `instance_id` (loxtep-sdk#125). A
-   failed workflows response from `list_versions`, `create_snapshot`,
+   path. Hosted MCP `restore_version` requires `version_id` (a 7–40 hex Git
+   commit SHA from `list_versions`, not a UUID) and `instance_id` (UUID of the
+   target instance). It forwards both to Pull (`commit_sha` + `instance_id`) and
+   restores into that instance's workspace bucket. A missing, blank, or non-UUID
+   `instance_id` fails validation. Pull `PostInputSchema` requires
+   `instance_id`; a missing, blank, or non-UUID value on Pull is HTTP 400 from
+   validation. CLI/SDK Pull require `instance_id` (loxtep-sdk#125). A failed
+   workflows response from `list_versions`, `create_snapshot`,
    `restore_version`, or `compare_versions` sets `error_class` from the REST
    status. REST 404 is tools/call HTTP 404 `tool_failed` with
    `error.details.error_class` `not_found`. REST 409 is tools/call HTTP 400
@@ -203,22 +210,24 @@ Reading this resource does not set the bind. Hosted MCP does not read
   instance selected, restore sends `instance_id` and `commit_sha` and writes
   that instance's workspace. Checked against `restoreVersion-instance.test.ts`.
   Omitting `instance_id` is not a supported user path. Hosted MCP
-  `restore_version` requires `version_id` and `instance_id` (UUID of the target
-  instance). It forwards both to Pull (`commit_sha` + `instance_id`) and
-  restores into that instance's workspace bucket. A missing, blank, or non-UUID
-  `instance_id` fails validation. Pull `PostInputSchema` requires `instance_id`;
-  a missing, blank, or non-UUID value on Pull is HTTP 400 from validation.
-  CLI/SDK Pull require `instance_id` (loxtep-sdk#125).
+  `restore_version` requires `version_id` (a 7–40 hex Git commit SHA from
+  `list_versions`, not a UUID) and `instance_id` (UUID of the target instance).
+  It forwards both to Pull (`commit_sha` + `instance_id`) and restores into that
+  instance's workspace bucket. A missing, blank, or non-UUID `instance_id` fails
+  validation. Pull `PostInputSchema` requires `instance_id`; a missing, blank,
+  or non-UUID value on Pull is HTTP 400 from validation. CLI/SDK Pull require
+  `instance_id` (loxtep-sdk#125).
 - **Studio Pull** sends the selected instance. With no instance selected,
   `postGithubPull` throws `Select an instance to deploy and observe.` and does
   not POST. Callers must send `instance_id`. Studio never omits it when an
   instance is selected. Pull `PostInputSchema` requires `instance_id`; a
   missing, blank, or non-UUID value is HTTP 400 from validation. CLI
   `loxtep projects pull` and SDK `github_pull` require `instance_id`
-  (loxtep-sdk#125). Hosted MCP `restore_version` requires `version_id` and
-  `instance_id` (UUID of the target instance), forwards both to Pull, and
-  restores into that instance's workspace bucket. A missing, blank, or non-UUID
-  `instance_id` fails validation.
+  (loxtep-sdk#125). Hosted MCP `restore_version` requires `version_id` (a 7–40
+  hex Git commit SHA from `list_versions`, not a UUID) and `instance_id` (UUID
+  of the target instance), forwards both to Pull, and restores into that
+  instance's workspace bucket. A missing, blank, or non-UUID `instance_id` fails
+  validation.
 - Do not treat hosted MCP as able to `clone` onto disk — use the plan + CLI.
 - When `get_project_workspace_status` says cloud metadata is absent,
   `next_action` is `link` and `materialization_plan.mode` is `link_existing`.
@@ -258,10 +267,11 @@ Reading this resource does not set the bind. Hosted MCP does not read
   Pull never omits it when an instance is selected. Pull `PostInputSchema`
   requires `instance_id`; a missing, blank, or non-UUID value is HTTP 400 from
   validation. CLI/SDK Pull require `instance_id` (loxtep-sdk#125). MCP
-  `restore_version` requires `version_id` and `instance_id` (UUID of the target
-  instance), forwards both to Pull, and restores into that instance's workspace
-  bucket. A missing, blank, or non-UUID `instance_id` fails validation. The
-  entities GET message is `Project metadata is unavailable at <key>`.
+  `restore_version` requires `version_id` (a 7–40 hex Git commit SHA from
+  `list_versions`, not a UUID) and `instance_id` (UUID of the target instance),
+  forwards both to Pull, and restores into that instance's workspace bucket. A
+  missing, blank, or non-UUID `instance_id` fails validation. The entities GET
+  message is `Project metadata is unavailable at <key>`.
 - Reindex POST runs the workspace instance selection before enqueue and does not
   open S3. Any live instance of the organization may be named. Current selection
   does not return HTTP 409 `instance_id_mismatch` for a different live instance.
