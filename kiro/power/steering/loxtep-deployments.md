@@ -622,7 +622,8 @@ not reverse persisted schema or data changes.
   rows this read stored as `failed`. `status=failed` includes them. See the
   polling rules for which filters are in scope on each path.
 - **Customer-VPC connections** (`network_binding: customer_vpc` / `private`,
-  `require_private_network: true`, or `mongodb-source` / `mongodb`) register on
+  `require_private_network: true`, or `mongodb-source` / `mongodb` /
+  `mongodb-destination` (`mongodb_destination`)) register on
   `connectors-private`. Unset memory stays `connectors-private-512`. `256`,
   `512`, `1024`, `2048`, and `custom` select that private size. Shared
   `connectors-*` workers stay off the customer VPC. Probe and sample still
