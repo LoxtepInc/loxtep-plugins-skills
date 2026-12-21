@@ -88,10 +88,14 @@ omitted. That default is a convenience, not a closed vocabulary.
    or tag) and `version_b` (optional, 7–40 hex Git commit SHA from
    `list_versions` or the literal `"current"`; defaults to `"current"`; not a
    UUID, branch, or tag). REST
-   `GET /workflows/projects/{project_id}/github/compare` enforces the same
-   `from` / `to` validation (HTTP 400 on a UUID, branch, or tag). A GitHub 404
-   on compare returns `github_compare_ref_not_found` (404) instead of
-   `github_repo_not_found`. Other GitHub endpoints keep `github_repo_not_found`.
+   `GET /workflows/projects/{project_id}/git/compare` (and the `/github/compare`
+   alias) enforces the same `from` / `to` validation (HTTP 400 on a UUID,
+   branch, or tag). The project's `scm_provider` chooses the host. A 404 on
+   compare is `github_compare_ref_not_found` when the host is GitHub, and
+   `origin_compare_ref_not_found` when the host is Origin. Other endpoints on
+   that host keep `github_repo_not_found` or `origin_repo_not_found`. Checked
+   against the compare handler and
+   `platform-backend/workflows/lib/git-provider/errors.ts`. Not a live call.
 3. `create_snapshot` before destructive change.
 4. `restore_version` when approved. Restore uses the same `instance_id` gate as
    Pull. Callers must send the selected instance. With no instance selected,
@@ -234,6 +238,16 @@ Reading this resource does not set the bind. Hosted MCP does not read
   When that opened bucket lacks the file, this 409 still applies while another
   bucket has the file. That omit does not return HTTP 409 `ambiguous_instance`
   before the missing-file check.
+- `create_project` forwards optional `scm_provider` (`github` or `origin`; omit
+  stores `github`). `origin` with `github_action` `create_new` or
+  `import_existing` is HTTP 400 `scm_action_unsupported` before the GitHub OAuth
+  check. Bind an existing Origin repository with `github_repo_url`
+  (`https://origin.cursor.com/<namespace>/<repo>`, optional `.git`, and the
+  legacy `/git/` path). `update_project` accepts `scm_provider` on its schema
+  and does not copy it onto the PUT. It does copy `github_repo_url`. That call
+  does not change the stored host. Checked against
+  `platform-backend/ai/lib/tools/projects.ts` and the project POST handler. Not
+  a live call.
 - A project in an organization with two or more live dedicated instances needs
   `instance_id` on `create_project`. Omitting it is HTTP 409
   `ambiguous_instance` and does not insert. A later workspace open that omits

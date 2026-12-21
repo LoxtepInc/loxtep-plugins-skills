@@ -85,14 +85,15 @@ An event whose payload equals the stored row does not change `_eid` or
 bots are intentionally hidden from `list_observe_bots` / Observe cron /
 `trigger_bot` (404). Inspect with `get_iceberg_health` → `data_sync.queue_lag`
 (`writer_bot_id`, checkpoints; optional `error_count` / `paused` / `archived` /
-`last_error`). `data_sync.queue_lag.status` is `caught_up` only when a committed
-Iceberg snapshot id exists. A writer checkpoint at the queue head with no
-snapshot id returns `unknown` with null `lag_events`/`lag_ms` and reason
-`pending_materialization`. Do not rebuild for `pending_materialization` alone —
-replay retained events via non-destructive `POST /observe/iceberg/backfill` with
-`start_checkpoint` `z/`. Reserve `rebuild_iceberg_table` (with
-`_metadata.skill_name: "data-workflows"`) for writer error-gate or table
-recovery — do not force-run the writer from Observe.
+`last_error`). `data_sync.queue_lag` is the stream read only. Table storage is
+`data_sync.materialization` (`confirmed`, `pending_first_write`, `unreadable`);
+the two do not change each other. A checkpoint at the queue head with
+`materialization: unreadable` means retained events are not in a readable table.
+Do not rebuild for `unreadable` alone — replay retained events via
+non-destructive `POST /observe/iceberg/backfill` with `start_checkpoint` `z/`.
+Reserve `rebuild_iceberg_table` (with `_metadata.skill_name: "data-workflows"`)
+for writer error-gate or table recovery — do not force-run the writer from
+Observe.
 
 **Event history** is an opt-in, append-only second table: one row per accepted
 event. Iceberg must already be enabled.
