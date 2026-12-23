@@ -26,6 +26,14 @@ product is a consumer, not a prerequisite. Return verified artifact IDs and
 unresolved questions. Do not equate an accepted proposal with a materialized
 mapping or apply bronze/silver/gold readiness to shared meaning.
 
+## Product definition is not this skill
+
+A data product's fields, keys and field meaning are defined with
+**`define-data-product-shape`** (`submit_shape_proposal`,
+`submit_semantic_bindings_proposal`). This skill maintains the shared terms,
+concepts and namespaces those proposals bind to. Creating a term is not a way to
+define a product's field.
+
 ## When to use
 
 - "**Thesaurus** terms", "**vocabulary** sync", "**ontology** concept",
@@ -71,39 +79,11 @@ When resolving meaning for a field or term:
    the threshold. Org-wide inference (`infer-organizations-ontology`) does not
    apply that field-level gate.
 
-Induction does **not** guess identifiers or relations from a `_id` column name.
-A field becomes an identifier property when it is a declared key
-(`fields[].is_primary_key` or `schema.key`) on the **data-product schema** path
-(`data_products.schema`), or when Postgres / MySQL source catalog fields carry
-`is_primary_key` from the table PRIMARY KEY. Those catalog flags are stored on
-`connectors.metadata.entity_field_schemas` and become `declared_key` /
-`is_declared_key` in induction (tier B). JSON Schema snapshots still drop
-`is_primary_key` and `schema.key`. MongoDB, REST, and other connectors do not
-emit catalog keys. A shape field declares a reference with `references_shape`, a
-non-empty string (target shape name or canonical key). REST `ShapeFieldSchema`,
-MCP `SchemaFieldSchema`, proposal accept, `apply_definition_proposal`,
-data-product schema normalize, and schema cache sync keep it. An object, array,
-or empty string is HTTP 400, not dropped. The target shape does not have to
-exist. The SDK still has no `references_shape` or `is_primary_key` field. Studio
-has no picker. On a field with `references_shape`, set `reference_cardinality`
-to `one`, `zero_or_one`, `one_or_more`, or `zero_or_more`. MCP
-`SchemaFieldSchema` accepts it. **Meaning → Shapes** and **Edit shape** write
-**References** and **Cardinality**. Cardinality is a suggestion at In Progress
-and blocks Ready at the standard tier and above unless the org turns
-`reference-cardinality` off. Graph sync reads `references_shape` as the target
-node scope and does not resolve it to a data product. Postgres and MySQL source
-foreign keys are still read from the database catalog as `references_shape` on
-the connector cache. Bootstrap induction tables are single-table, so a declared
-`references_shape` whose target is not in the same batch still resolves as not
-in the induction batch.
-
-Field-list cache (and therefore catalog-key induction) is only for `postgres`,
-`postgresql`, `mysql`, and `mysql-source`. When those types have no usable
-`entity_field_schemas` entry, induction **DEFERs** — it does not fall through to
-sample inference. Databricks, Snowflake, Redshift, BigQuery, and Athena still
-infer from samples. A column with FOREIGN KEY constraints to two tables is
-refused at Test / listing / sync (`AMBIGUOUS_CATALOG_FK`); drop or fix the
-duplicate constraint, then Test again so the cache can populate.
+Induction does **not** guess identifiers or relations from a `_id` column
+name. A field is an identifier when it is a declared key on the product's shape
+(`is_primary_key` / `schema.key`, set through **`define-data-product-shape`**)
+or a Postgres / MySQL catalog PRIMARY KEY. Tiers, DEFER rules, `references_shape`
+and cardinality: [references/induction-keys.md](references/induction-keys.md).
 
 ### When to create an override
 
@@ -198,55 +178,10 @@ Requires **`semantic_gaps:resolve`** (plus override create permissions).
 
 ### Flow — Read glossary terms in Vocabulary
 
-`list_terms` (`GET /graph/organizations/{organization_id}/thesaurus`) returns
-system field terms plus the organization's glossary projections.
-
-- An org glossary term with no linked thesaurus row is listed as scheme
-  `custom`. Its `term_id` is the glossary term id. The row includes `synonyms`
-  (strings) and `linked_schema_fields` (objects with `schema_id` and
-  `field_name`). Each synonym is also an alias with `system` `glossary_synonym`.
-- A thesaurus row linked to that glossary term keeps its own `term_id` and
-  carries the glossary `synonyms` and `linked_schema_fields`.
-- `get_term` accepts a thesaurus `term_id` or a glossary term id. For a linked
-  pair, both ids return the thesaurus row, and the row can include
-  `glossary_term_id`, `synonyms`, and `linked_schema_fields`. An unlinked
-  glossary term id returns the scheme `custom` projection above. An id that is
-  neither a visible thesaurus row nor an org glossary term returns 404
-  `Thesaurus term not found`.
-- A `domain` filter, or a `scheme` other than `custom`, omits unlinked glossary
-  projections. Deprecated glossary terms are omitted.
-- An org thesaurus row that shares the glossary term's canonical key and is not
-  linked to it fails the request with **409** when that row is already linked to
-  a different glossary term, or when the definitions differ. The message names
-  both ids and the canonical key:
-  `glossary term <glossary term id> and thesaurus term <thesaurus term id> share canonical_key "<canonical_key>" and are not linked`.
-  When that thesaurus row has no glossary link and its definition is blank or
-  equal to the glossary definition, the read keeps the thesaurus `term_id` and
-  attaches the glossary fields.
-- A blank glossary name, malformed glossary `synonyms` or
-  `linked_schema_fields`, or malformed thesaurus `aliases` fails the request. A
-  glossary term with no `created_at` or `updated_at` fails the request. The
-  error names the glossary or thesaurus term.
-
-Example shape asserted by the glossary projection unit test for an unlinked
-glossary term. These are fixture values from that test, not a live API response:
-
-```json
-{
-  "term_id": "33333333-3333-4333-8333-333333333333",
-  "glossary_term_id": "33333333-3333-4333-8333-333333333333",
-  "canonical_key": "customer lifetime value",
-  "scheme": "custom",
-  "synonyms": ["CLV"],
-  "linked_schema_fields": [
-    {
-      "schema_id": "44444444-4444-4444-8444-444444444444",
-      "field_name": "clv"
-    }
-  ],
-  "aliases": [{ "system": "glossary_synonym", "path": "CLV" }]
-}
-```
+`list_terms` returns system field terms plus the organization's glossary
+projections; `get_term` accepts a thesaurus `term_id` or a glossary term id.
+Projection rules, filters, the 404 and the shared-`canonical_key` 409:
+[references/glossary-projections.md](references/glossary-projections.md).
 
 ### Flow — Vocabulary sync (bulk)
 
@@ -301,63 +236,8 @@ used.
 
 ### Flow — Link a tenant class to a system-pack class
 
-1. Confirm the pack (`prov-o`, `dcat`, or `schema-org`) is activated for this
-   organization. Activation is required to author. It does not copy terms into
-   the tenant.
-2. `create_ontology_relationship` with `source_uri`, `predicate_uri`
-   `http://www.w3.org/2000/01/rdf-schema#subClassOf`, and `target_uri` equal to
-   the system class URI. Keep `http` and `https` as published.
-3. Read it back. The response includes the target URI, pack id, system
-   organization, and authored provenance. No tenant concept is created for the
-   system class.
-4. A missing, disabled, ambiguous, or non-class target is a reviewable error.
-   Nothing is written.
-5. Disabling or upgrading the pack later keeps the assertion. Reads mark the
-   target `inactive`, `version_drift`, or `unresolved`. Closure omits it until
-   it is active again. The stored URI is not rewritten.
-6. A stored class assertion is HTTP 422 `external_closure_target_incomplete`
-   only on the paths below. On the read path (`readExternalAssertionFields`:
-   relationships GET, ontology-export, publish, review, semantic bundle export,
-   restore's target-relation scan, and explain's live fetch), a `target_uri`
-   that is not a string (missing, null, number, object) returns null and is
-   listed or skipped as an ordinary edge. `''` and a whitespace-only string
-   throw that 422, as does a non-blank string `target_uri` whose
-   `target_system_node_id`, `target_pack_id`, or `target_pack_version` is not a
-   non-blank string. Explain annotate (`annotateExternalClosureRelations`)
-   passes a relation through when `assertion_kind` is not
-   `ontology_class_assertion` or `target_uri` is falsy (`''`, null, absent, `0`,
-   false). A whitespace-only string is truthy, so annotate throws the 422. A
-   truthy non-string such as `1` also throws there. Live explain fetches the
-   graph first, so `''` and whitespace already throw at fetch. Annotate's
-   pass-through for a falsy `target_uri` applies to stored snapshots that
-   explain annotates directly (`change_plan` restore and `vs_last_published`
-   base), after that live fetch succeeds. `error.details.missing` lists
-   `target_uri` first when that value fails, then the three ids that fail.
-   `error.details.edge_id` identifies the edge. `error.details.target_uri` is
-   the stored string, including whitespace, or null when the stored value is not
-   a string. The message names the missing fields and both repair routes. POST
-   matches a stored edge only by strict equality on `source_uri`,
-   `predicate_uri`, and `target_uri`, and the body `target_uri` must be an
-   absolute http(s) IRI, so a stored blank, whitespace-only, or non-string
-   `target_uri` is not re-pinned. Delete is the repair:
-   `DELETE /graph/organizations/{organization_id}/ontology/relationships/{edge_id}`
-   (a second delete is 404; this route does not remove other relationship
-   types). There is no MCP operation for that delete. Send the same three URIs
-   on that POST only when the stored `target_uri` is that absolute http(s) IRI
-   and one of the three ids is blank. That write re-pins the ids when the
-   content hash matches. Restore fetches the live graph, then runs the read path
-   on every target relation before it publishes an undo version or writes the
-   graph. A string `target_uri` that is empty or whitespace-only, or a blank
-   target id after a non-blank string `target_uri`, throws the 422 and writes
-   nothing. A missing, null, or non-string `target_uri` on that scan does not. A
-   refused restore leaves the working graph unchanged. The stored snapshot is
-   not rewritten. Delete the live assertion, or re-pin it when `target_uri` is
-   still an absolute http(s) IRI, and publish again before restoring a version
-   that still has the blank string fields.
-
-Do not create local copies of `prov:Entity`, `dcat:Dataset`, or Schema.org
-classes, and do not bulk-apply a review set from this operation. See
-`docs/concepts/external-class-assertions.md`.
+Pack (`prov-o`, `dcat`, `schema-org`) must be active first. Steps, payloads and
+refusals: [references/link-tenant-class.md](references/link-tenant-class.md).
 
 ### Flow — Namespace registration
 
@@ -401,63 +281,11 @@ All rows above are MCP `loxtep_meaning` operations (Meaning review path).
 are for **graph types and relationships** between them — not a substitute for
 terms/shapes.
 
-## SDK mapping (`client.meaning` / `client.define.shapes`)
+## SDK mapping
 
-Prefer Phase D namespaces. Thesaurus CRUD + sync + enterprise overrides are on
-`client.meaning.thesaurus`. Ontology concepts/relationships are on
-`client.meaning.ontology`. Domain shapes (canonical schemas) are on
-`client.define.shapes` (distinct from `client.define.schemas` data-product
-schemas). Proposal review: `client.meaning.proposals`. Bundle import:
-`client.meaning.bundles.import`.
-
-| MCP `operation`                                                              | SDK                                                                         |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `list_terms` / `get_term` / `create_term` / `update_term` / `delete_term`    | `client.meaning.thesaurus.*` (same verb names)                              |
-| `sync_vocabulary`                                                            | `client.meaning.thesaurus.sync_vocabulary({ … })`                           |
-| `create_enterprise_override`                                                 | `client.meaning.thesaurus.create_enterprise_override({ … })`                |
-| `list_ontology_concepts`                                                     | `client.meaning.ontology.list_concepts()`                                   |
-| `get_ontology_concept`                                                       | `client.meaning.ontology.get_concept(concept_id)`                           |
-| `create_ontology_concept`                                                    | `client.meaning.ontology.create_concept({ name, namespace, node_type, … })` |
-| `update_ontology_concept`                                                    | `client.meaning.ontology.update_concept(concept_id, { … })`                 |
-| `delete_ontology_concept`                                                    | `client.meaning.ontology.delete_concept(concept_id)`                        |
-| `create_ontology_relationship`                                               | `client.meaning.ontology.create_relationship({ … })`                        |
-| `get_ontology_relationships`                                                 | `client.meaning.ontology.get_relationships({ … })`                          |
-| `create_schema` / `list_schemas` / `apply_schema` / align via `patch_schema` | `client.define.shapes.create` / `.list` / `.apply` / `.align`               |
-| pack activate / status                                                       | `client.meaning.packs.*`                                                    |
-
-MCP-only (no SDK method yet): `list_enterprise_overrides`,
-`resolve_semantic_gap`, namespace-mapping CRUD.
-
-```ts
-const term = await client.meaning.thesaurus.create_term({
-  canonical_key: 'customer_id',
-  scheme: 'field',
-  aliases: [{ path: 'customer.id' }],
-});
-const shape = await client.define.shapes.create({
-  name: 'PersonIdentity',
-  format: 'json-schema',
-  fields: [{ name: 'email', type: 'string' }],
-});
-await client.define.shapes.align({
-  schema_id: shape.schema_id,
-  aligned_to_concept_uri: 'https://example.org/Person',
-});
-const concept = await client.meaning.ontology.create_concept({
-  name: 'Customer',
-  namespace: 'org.example',
-  node_type: 'entity',
-  description: 'Paying account holder',
-});
-await client.meaning.ontology.create_relationship({
-  source_entity_type: 'org.example.Customer',
-  target_entity_type: 'org.example.Order',
-  relation_type: 'places',
-});
-```
-
-Do **not** market a governed metrics/cube layer from this skill — meaning here
-is terms, shapes, ontology graph types, namespace mappings, and packs.
+`client.meaning.thesaurus.*`, `client.meaning.ontology.*`,
+`client.define.shapes.*` and the MCP-only gaps:
+[references/sdk-mapping.md](references/sdk-mapping.md).
 
 ## Prerequisites
 

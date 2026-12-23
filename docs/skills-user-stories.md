@@ -1,7 +1,7 @@
 # User stories → Customer MCP (Loxtep monorepo index)
 
 > **Product skill prose** in this repo is `.agents/skills/<slug>/SKILL.md`.
-> `POST /ai/mcp/stream` publishes the 30 skills in `PLATFORM_SKILL_DEFINITIONS`
+> `POST /ai/mcp/stream` publishes the 31 skills in `PLATFORM_SKILL_DEFINITIONS`
 > (Skills over MCP, SEP-2640) from the AgentCore mirror of those files. Clients
 > that do not load skills from the server install the same prose from
 > `loxtep-plugins-skills` (`cursor/skills/`, `claude/skills/`, and the other
@@ -72,7 +72,7 @@ Platform PKO procedures: `platform-backend/graph/platform-pko/` · architecture:
 
 | ID  | Story                                                                  | Primary skill                     |
 | --- | ---------------------------------------------------------------------- | --------------------------------- |
-| S16 | Orchestrate Connect → Products ↔ Meaning → Use, with Inbox and Observe | **`loxtep-journey-orchestrator`** |
+| S16 | Orchestrate Connect → Products ↔ Meaning → Use, with Inbox and Observe | **`onboard-customer`** (routed from **`loxtep-journey-orchestrator`**) |
 
 ---
 
@@ -109,10 +109,10 @@ Platform PKO procedures: `platform-backend/graph/platform-pko/` · architecture:
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Persona**       | Agent or power user driving a data goal end-to-end                                                                                            |
 | **PKO**           | Master graph `loxtep-data-to-ai-ready.jsonld`                                                                                                 |
-| **Happy path**    | P0 session bootstrap → P1 connect + capture → P2 design + deploy → P3 semantics → P4 promote → P5 delivery/MCP → P6 govern → P7 maintain      |
+| **Happy path**    | Loop: `get_journey_state` → do `next_operation` with its skill → read state again. Stages: project → connect → ingest → define → quality → ready → use |
 | **Cross-track**   | P3 hands off to CDLC via `procedure#bridge-dp-semantics-to-cdlc` and `procedure#cdlc-memory-promotion-intake`                                 |
-| **Primary skill** | **`loxtep-journey-orchestrator`**                                                                                                             |
-| **Supporting**    | `connect-external-system`, `data-workflows`, `loxtep-deployments`, `semantic-ontology-mapping`, `promote-data-product`, `governance-policies` |
+| **Primary skill** | **`onboard-customer`** (router: **`loxtep-journey-orchestrator`**)                                                                           |
+| **Supporting**    | `connect-external-system`, `data-workflows`, `loxtep-deployments`, `define-data-product-shape`, `promote-data-product`, `governance-policies` |
 
 ---
 
@@ -161,6 +161,7 @@ For usage, permissions and behavioral evaluation, see
 | --------------------------------- | ------- |
 | **`connect-external-system`**     | S1      |
 | **`loxtep-journey-orchestrator`** | S16     |
+| **`onboard-customer`**            | S16     |
 | **`promote-data-product`**        | S17     |
 
 For the full S0–S15 narrative detail and MCP operation → skill index, see

@@ -63,9 +63,14 @@ metadata:
    (`list_pending`, `resolve`) or SDK `client.review.approvals.*` / CLI
    `loxtep approvals`
 6. Apply — `promote_data_product` with `target_tier: silver` (→ In Progress) or
-   `gold` (→ Ready)
-7. Confirm — `get_data_product` / `get_promotion_readiness` and verify
-   **`medallion`** is `silver` or `gold` (not that `status` changed)
+   `gold` (→ Ready), **once**. It only queues (`status: queued`) and records
+   `metadata.promotion_request` on the product. While that request is in flight,
+   `get_journey_state` waits on `runtime` (`PROMOTION_QUEUED`); after 15 minutes
+   with no tier change and no rejection it waits on a person
+   (`PROMOTION_STALLED`: report it). Never promote again while it is queued.
+7. Confirm — poll `get_data_product` (read-only) and verify **`medallion`** is
+   `silver` or `gold` (not that `status` changed). A rejection is an active
+   promotion alert (`PROMOTION_REJECTED`); a person clears its cause
 
 ## Pitfalls
 
@@ -73,13 +78,14 @@ metadata:
   PII Classification. `metadata.schema_version` and product-level `pii_fields`
   are not a schema. Do not recommend a primary key, glossary binding, quality
   rules, or `promote_data_product` until `get_data_product` shows a non-empty
-  `schema.fields`. The next step is `create_schema` / `apply_schema`, then
-  re-read the product.
+  `schema.fields`. The next step is **`define-data-product-shape`**
+  (`submit_shape_proposal` → approve → apply), then re-read the product.
 - When the org policy blocks them, Ready requires Shape waist fields: `grain`
   (seeded blocking from flexible), plus `temporal_mode` and
   `reference_cardinality` on every `references_shape` field (seeded blocking
   from standard). They are suggestions at In Progress. Clear them via
-  `define-data-product-shape` / apply shape before `promote_data_product` with
+  `define-data-product-shape` (`submit_shape_proposal` or
+  `revise_shape_proposal`, then apply) before `promote_data_product` with
   `target_tier: gold`.
 - Ready also requires `concept-key-binding` at standard and strict: a primary
   key plus a glossary term, shape concept alignment, or enterprise overrides on
@@ -138,8 +144,15 @@ metadata:
   does not write the storage key.
 - Definitions must be reviewed before running this — use
   `semantic-ontology-mapping` first
-- Data standards (field descriptions, PII classification, quality rules, data
-  contract) are cleared by `procedure#establish-data-standards`, not here. A
+- Quality rules and the data contract are cleared by
+  `procedure#establish-data-standards`, not here. Field descriptions and PII
+  classification are read from the applied shape: clear them with a shape
+  proposal (**`define-data-product-shape`**, `procedure#define-data-product-semantics`),
+  not `enrich_schema_descriptions` (saves nothing) or `tag_pii_fields` (sets no
+  classification).
+- Semantic completeness (Ready): readiness scores it live when the stored score
+  is missing or below the threshold. With no score, read readiness again; submit
+  a bindings proposal only when a score is below the threshold. A
   failed effective-rules lookup throws. Readiness does not substitute a 3-rule
   or 80% gate.
 - Ready gate `delivery-endpoint` (Consumption methods) is satisfied by the
@@ -153,7 +166,9 @@ metadata:
 - `awaiting_live_measurement: true` leaves the quality gate satisfied. Confirm
   the evaluator node exists before calling quality done. A missing node is no
   live quality evaluator yet. An existing evaluator with no metrics is waiting
-  for traffic. A measured score below that rule's threshold blocks Ready.
+  for traffic: the score arrives after the deployed workflow processes a batch,
+  and readiness then reads it. A measured score below that rule's threshold
+  blocks Ready.
 - Which gates block is **per organization** (governance tier + per-policy
   `blocks_promotion`). Never assume the full checklist is mandatory; read
   `required` on each prerequisite
@@ -179,7 +194,10 @@ metadata:
   `target_id` = upstream; a connection uses `produces`). Writing JSON into
   `update_data_product.lineage` does **not** satisfy the gate. When readiness
   names a missing edge (source type, source id, relationship, and data product),
-  redeploy that workflow or run the catalog-lineage-backfill migration. A manual
+  redeploy that workflow or run the catalog-lineage-backfill migration. When a
+  deployment after the wiring carries the warning `Catalog lineage was not
+  recorded …` (`LINEAGE_EDGE_WRITE_FAILED`), do not redeploy: report it and let
+  a person run the backfill once the cause is fixed. A manual
   edge is still `POST /dataproducts/lineage`. If the remediation says the wiring
   lookup failed, the lookup did not succeed. Do not treat that as "there is no
   wiring". Re-check with `get_promotion_readiness` + `target_tier: gold`.

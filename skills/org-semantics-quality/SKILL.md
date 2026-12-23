@@ -9,8 +9,9 @@ description:
 
 # Schemas and quality rules
 
-Define and manage schemas, PII classifications, and quality rules at the
-organization level.
+Define and manage org-level schemas (reusable shapes), PII classifications, and
+quality rules. A single data product's shape and field meaning are defined with
+**`define-data-product-shape`** (`submit_shape_proposal`).
 
 ## When to use
 
@@ -24,7 +25,11 @@ organization level.
 
 ## Happy-path flows
 
-### Flow — Schema lifecycle (domain shapes)
+### Flow — Schema lifecycle (org-level domain shapes)
+
+These operations maintain reusable, organization-level shapes. Defining one
+product's shape and field meaning is **`define-data-product-shape`**
+(`submit_shape_proposal`).
 
 1. `create_schema` with `name`, `version`, `format`, `fields[]`, `definition`
    (optional `domain_id`) → returns shape ids. This authors a **domain shape**,
@@ -55,22 +60,14 @@ organization level.
    leaving them out does not clear a binding. A renamed field, or a field whose
    type changed, does not keep the previous binding. A new field has none.
    **Meaning → Shapes** Binding and **Edit shape** write the same fields.
-2. `apply_schema` to pin the shape on a data product. Apply writes
-   `data_product_schema_applications` and refreshes the catalog snapshot
-   `data_products.schema`, including `schema.key` from `fields[].is_primary_key`
-   on that data-product schema path. JSON Schema snapshots still drop
-   `is_primary_key` and `schema.key`. Postgres and MySQL source catalog field
-   lists keep `is_primary_key` (and `references_shape`) on the connector cache
-   for induction; Iceberg still reads the data-product schema snapshot. If both
-   `schema.key` and `is_primary_key` are present they must agree; semantic
-   bootstrap throws `DeclaredKeyConflictError` instead of unioning them.
-   Recovery: (a) if a shape is applied, `get_definition_status` reports a
-   `storage_key_conflict` blocker, and `apply_schema` or
-   `apply_definition_proposal` with matching keys fixes it; (b) if no shape is
-   applied, the only fix is `PUT /dataproducts/{id}` with a matching
-   `schema.key`. MCP `update_data_product` does not. `catalog_refresh` does not
-   repair that. See
-   [shape, application, and catalog snapshot](../../../docs/concepts/shape-application-catalog-snapshot.md).
+2. **Put a shape on a data product with `define-data-product-shape`**, not by
+   applying it here: `get_definition_evidence` → `submit_shape_proposal` (start
+   from this org shape) → a person approves → `apply_definition_proposal`.
+   That writes the pin and the catalog snapshot (`schema.key` from
+   `is_primary_key`). A direct `apply_schema` on a product skips evidence and
+   review; the server answers with an `advisory` (`SCHEMA_AS_SHAPE`) whose
+   `next_operation` is the proposal path. What a direct apply writes, and key
+   conflict recovery: [references/apply-schema-direct.md](references/apply-schema-direct.md).
 3. Align the shape to a concept URI via `patch_schema` /
    `client.define.shapes.align({ aligned_to_concept_uri })`.
 4. `tag_pii_fields` with `schema_version_id` and `field_names[]` before exposure
@@ -155,19 +152,22 @@ Rules inherit live **Data Council → domain ancestors → product**.
 | Terms (define meaning)     | `client.meaning.thesaurus.*`                                           |
 | Ontology graph types       | `client.meaning.ontology.*` (`node_type` lowercase)                    |
 
-**Define meaning** = terms + shapes. Ontology concepts are for graph types and
+**Org meaning** = terms + reusable shapes. A product's shape and field meaning
+= **`define-data-product-shape`**. Ontology concepts are for graph types and
 relationships — not the primary path for field vocabulary.
 
 ## Pitfalls
 
 - **Shape → product and shape → concept — never product → concept.**
-  `create_schema` authors a **shape**. `apply_schema` / Apply definition applies
-  that shape to a product. Align the shape to a pack/org **concept** in Meaning.
+  `create_schema` authors an org **shape**. A product adopts it through
+  **`define-data-product-shape`** (`submit_shape_proposal` → apply). Align the
+  shape to a pack/org **concept** in Meaning.
   Do **not** bind Schema.org Product (or another concept) onto the data product
   — that is the wrong edge. See
   [docs/concepts/type-vs-pack-alignment.md](../../../docs/concepts/type-vs-pack-alignment.md).
-- **`create_schema` creates a shape** — Meaning/Bind lists those authored Define
-  schemas (`list_schemas` / `domain_schemas`) and pins them with `apply_schema`.
+- **`create_schema` creates an org shape** — Meaning/Bind lists those authored
+  Define schemas (`list_schemas` / `domain_schemas`); a product pins one through
+  an applied shape proposal.
   The product row `data_products.schema` is the catalog snapshot Iceberg reads,
   including `schema.key`. It is not a second shape registry.
   `data_product_schemas` is gone. Pack concepts stay on Align (shape → concept).
