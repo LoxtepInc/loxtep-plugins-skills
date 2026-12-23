@@ -101,7 +101,7 @@ Hosted at `https://mcp.loxtep.io/ai/mcp/stream` — **11 tools:** ten job facade
 
 `rules/loxtep-mcp-auth.mdc` — guides the agent to reconnect the hosted MCP server when auth fails (OAuth 2.1 recovery).
 
-### Skills (30 bundles)
+### Skills (31 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`, `loxtep-replay-and-recovery`, `loxtep-data-operations`.
 

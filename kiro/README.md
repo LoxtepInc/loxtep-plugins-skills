@@ -85,7 +85,7 @@ Skill bundles live under `kiro/skills/<slug>/SKILL.md`. When using the Power, **
 
 **11 hosted MCP tools:** ten job facades (`loxtep_session`, `loxtep_connect`, `loxtep_workspace`, `loxtep_build`, …) plus the MCP Apps-only `loxtep_package_review` review card. They cover Connect → Products ↔ Meaning → Use, with Inbox, Observe, and Organization supporting the journey.
 
-### Skills (30 bundles)
+### Skills (31 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`, `loxtep-replay-and-recovery`, `loxtep-data-operations`.
 
