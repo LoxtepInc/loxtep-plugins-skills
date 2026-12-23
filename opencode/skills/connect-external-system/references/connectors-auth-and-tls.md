@@ -2,7 +2,9 @@
 
 # Create connectors, store secrets, match auth and TLS
 
-Load this for the exact create/update shapes (MCP, SDK, REST), secret externalization, the auth-type → create-path table, TLS and CA rules, Postgres `auth_mode=iam`, and type-specific probe contracts.
+Load this for the exact create/update shapes (MCP, SDK, REST), secret
+externalization, the auth-type → create-path table, TLS and CA rules, Postgres
+`auth_mode=iam`, and type-specific probe contracts.
 
 ## 5. Create and update connectors (secrets)
 

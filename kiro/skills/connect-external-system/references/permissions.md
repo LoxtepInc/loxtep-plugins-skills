@@ -2,7 +2,8 @@
 
 # Read vs mutate: permission and surface per operation
 
-Load this when you need the permission, mutation effect and surface (MCP, CLI, SDK, REST) for a connector operation.
+Load this when you need the permission, mutation effect and surface (MCP, CLI,
+SDK, REST) for a connector operation.
 
 ## Read vs mutate
 

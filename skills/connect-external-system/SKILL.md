@@ -40,19 +40,19 @@ Connection **testing** and **ingestion activation** are separate actions. Do not
 start ingest, capture samples, or deploy a workflow unless the user authorizes
 that step.
 
-**Repo-led projects:** when the project is GitHub-linked
-(`get_project` `workspace_mode: "repo"`), the workflow that uses this
-connector is written in the repo and reaches Loxtep by commit → push → sync.
-See **`data-workflows`**, Repo-led projects. When you are onboarding end to
-end, **`onboard-customer`** names this step from `get_journey_state`.
+**Repo-led projects:** when the project is GitHub-linked (`get_project`
+`workspace_mode: "repo"`), the workflow that uses this connector is written in
+the repo and reaches Loxtep by commit → push → sync. See **`data-workflows`**,
+Repo-led projects. When you are onboarding end to end, **`onboard-customer`**
+names this step from `get_journey_state`.
 
 ## Read vs mutate
 
 Ask before any mutating step. Inspection is not permission to write.
 
 - **Read only:** `list_connector_types`, `list_connectors`, `list_templates` /
-  `get_template`, `list_instances` / `get_infrastructure`,
-  `list_observe_bots`, `get_runtime_mapping`.
+  `get_template`, `list_instances` / `get_infrastructure`, `list_observe_bots`,
+  `get_runtime_mapping`.
 - **Test, no ingest:** `test_connector` (may record `last_tested_at` / a test
   sample).
 - **Mutates (ask first):** `create_connector` / `update_connector`,
@@ -190,13 +190,14 @@ Permission: `connectors:write`. Ask first.
   Do not stack Basic + Bearer + OAuth2.
 - Put credentials in the write; the API externalizes them to SSM. Reads return
   `[REDACTED]`. Resubmitting `[REDACTED]` keeps the stored secret.
-- TLS: follow the type package. Ask the customer for the CA and hostname
-  policy; never disable verification.
+- TLS: follow the type package. Ask the customer for the CA and hostname policy;
+  never disable verification.
 - SDK connectors: `metadata.name` required; `metadata.instance_id` when the org
   has several instances.
 
 Create shapes, SDK/REST equivalents, Postgres `auth_mode=iam`, and probe
-contracts: [references/connectors-auth-and-tls.md](references/connectors-auth-and-tls.md).
+contracts:
+[references/connectors-auth-and-tls.md](references/connectors-auth-and-tls.md).
 
 ## 4. Test connectivity without starting ingestion
 
@@ -205,7 +206,11 @@ Authorized **test** only. Do not call `capture_samples`,
 or `trigger_bot` as part of a connectivity test.
 
 ```json
-{ "operation": "test_connector", "connector_id": "<uuid>", "instance_id": "<uuid-if-several>" }
+{
+  "operation": "test_connector",
+  "connector_id": "<uuid>",
+  "instance_id": "<uuid-if-several>"
+}
 ```
 
 `instance_id` is required for the customer-VPC probe when the org has several
@@ -220,8 +225,8 @@ Any failed collection makes the whole call fail (422) with
 
 If the test or capture fails, the status is unfamiliar, you need MongoDB async
 discovery, or an HTTP source needs `data_path`: read
-[references/test-and-samples.md](references/test-and-samples.md). For any
-error code, read [references/error-codes.md](references/error-codes.md).
+[references/test-and-samples.md](references/test-and-samples.md). For any error
+code, read [references/error-codes.md](references/error-codes.md).
 
 Do not invent: `loxtep connector test` (singular), `loxtep connectors create` /
 `get`, `start_connector_ingest`.
@@ -259,9 +264,9 @@ ingest.
    [references/generic-example.md](references/generic-example.md).
 6. Confirm the response shows `connector_id` and redacted secrets.
 7. `test_connector` (with `instance_id` when required).
-8. Report the layers: available, runtime present, network ready,
-   `passed: true`, ingestion not started. Hand off to **`data-workflows`** only
-   when the user wants ingest.
+8. Report the layers: available, runtime present, network ready, `passed: true`,
+   ingestion not started. Hand off to **`data-workflows`** only when the user
+   wants ingest.
 
 ## Happy-path flows (after a passing test)
 
@@ -312,12 +317,14 @@ probe is a no-op pass) → **`data-workflows`**. Post-deploy bootstrap:
 
 ### Flow — scheduled catalog source (`catalog_sync`)
 
-Only packages that set `connector_package.workflow_runtime: "catalog_sync"`
-(and `use_catalog_runtime: true`). `list_connector_types` → create / OAuth →
-`test_connector` → compose an ingest workflow with one concrete `sync_entity`
-(a `sync_plan` entity, never `all` / `*`) → `deploy_workflow` (registers the
+Only packages that set `connector_package.workflow_runtime: "catalog_sync"` (and
+`use_catalog_runtime: true`). `list_connector_types` → create / OAuth →
+`test_connector` → compose an ingest workflow with one concrete `sync_entity` (a
+`sync_plan` entity, never `all` / `*`) → `deploy_workflow` (registers the
 schedule) → optional `run_trigger`. To re-backfill, set `backfill_reset_token`
-on the connection and redeploy; `reset_backfill` is MongoDB-only. Detail:
+on the connection and redeploy; `reset_backfill` is MongoDB-only. Project-owned
+rest-api packages (`configuration.project_package`) also run on this scheduled
+catalog runtime. Detail:
 [references/scheduled-catalog-sources.md](references/scheduled-catalog-sources.md).
 
 ## MCP mapping
@@ -340,11 +347,12 @@ on the connection and redeploy; `reset_backfill` is MongoDB-only. Detail:
 
 ## SDK, CLI, pitfalls
 
-- SDK: `client.connect.connectors.list/get/create/update/delete/test/capture_samples/get_oauth_url`.
+- SDK:
+  `client.connect.connectors.list/get/create/update/delete/test/capture_samples/get_oauth_url`.
   `test` cannot pass `instance_id`. CLI: `loxtep connectors list`,
   `loxtep connectors test <id>`,
-  `loxtep connectors capture-samples <id> --entity-type <name>`. MongoDB backfill
-  reset and its failure codes:
+  `loxtep connectors capture-samples <id> --entity-type <name>`. MongoDB
+  backfill reset and its failure codes:
   [references/sdk-cli-and-backfill.md](references/sdk-cli-and-backfill.md).
 - **Pull without a workflow** — after Test, ingest only through a saved and
   deployed workflow, with user authorization.
@@ -358,7 +366,8 @@ on the connection and redeploy; `reset_backfill` is MongoDB-only. Detail:
 
 ## References
 
-- Next step: **`data-workflows`** (or **`onboard-customer`** for the whole journey)
+- Next step: **`data-workflows`** (or **`onboard-customer`** for the whole
+  journey)
 - Instance / VPC runtime: **`loxtep-instances`**
 - Workflow deploy / mapping: **`loxtep-deployments`**
 - SDK client: **`loxtep-sdk`**

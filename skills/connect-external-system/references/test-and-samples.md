@@ -1,6 +1,8 @@
 # Test connectivity, async discovery, samples and data_path
 
-Load this when `test_connector` fails or returns an unfamiliar status, when you run MongoDB discovery, before `capture_samples`, or when an HTTP source needs `data_path`.
+Load this when `test_connector` fails or returns an unfamiliar status, when you
+run MongoDB discovery, before `capture_samples`, or when an HTTP source needs
+`data_path`.
 
 ## 7. Test connectivity without starting ingestion
 

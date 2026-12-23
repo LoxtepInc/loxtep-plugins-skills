@@ -2,7 +2,8 @@
 
 # Connector failure codes (customer vs Loxtep)
 
-Load this when a test, discovery, capture or sync returns an error code; the table says which layer failed and who fixes it.
+Load this when a test, discovery, capture or sync returns an error code; the
+table says which layer failed and who fixes it.
 
 ## 9. Diagnose failures (customer vs Loxtep)
 

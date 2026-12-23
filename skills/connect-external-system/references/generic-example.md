@@ -1,6 +1,7 @@
 # Generic example: discovery to a passing test
 
-Load this when you want the full worked example with create payloads for a public API-key source and a private source.
+Load this when you want the full worked example with create payloads for a
+public API-key source and a private source.
 
 ## Generic example (discovery → successful test)
 
@@ -17,7 +18,8 @@ Placeholders only. Stop after test unless the user authorizes samples or ingest.
 4. Inspect instance: `list_instances`. For private: `list_observe_bots` with
    `instance_id` and confirm `connectors-private-512`. If missing, collect
    subnet/SG IDs and use **`loxtep-instances`** / operator runtimes deploy
-   ([private-connectivity.md](private-connectivity.md)) — do not create the connector until the runtime exists.
+   ([private-connectivity.md](private-connectivity.md)) — do not create the
+   connector until the runtime exists.
 5. Create (mutate; ask first). Public API-key example:
 
 ```json
