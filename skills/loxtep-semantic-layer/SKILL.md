@@ -18,6 +18,12 @@ definitions, metrics, dimensions, and completeness scores. Also manage
 **canonical knowledge** artifacts like strategy, positioning, brand voice, org
 structure, and process documentation.
 
+## Product definition is not this skill
+
+Defining one data product's fields, keys, grain or field meaning is
+**`define-data-product-shape`** (`submit_shape_proposal`). This skill covers the
+shared, organization-level semantic layer that products reuse.
+
 ## When to use
 
 - "**Search semantic layer**", "find **semantic artifact**", "**completeness**
@@ -83,8 +89,11 @@ promotion, or require a delivery workflow to define organization meaning.
    availability, and product usage separately. Missing effects remain unfinished
    even after acceptance.
 6. **Optional product adoption:** hand the verified artifact IDs to
-   `define-data-product-shape` / `promote-data-product`; recheck the product's
-   actual readiness. Shared meaning itself has no bronze/silver/gold lifecycle.
+   **`define-data-product-shape`**. The product adopts them through its own
+   proposals (`submit_shape_proposal` for shape,
+   `submit_semantic_bindings_proposal` for field meaning), then
+   `promote-data-product` rechecks its readiness. Shared meaning itself has no
+   bronze/silver/gold lifecycle.
 
 ### Route review by proposal type
 
@@ -114,58 +123,20 @@ non-empty definition as stored. A different URI is refused (`term_uri_mismatch`,
 or `term_uri_id_mismatch` when another live term already owns that URI). A
 present but blank or non-string `term_uri` is `vocabulary_term_uri_invalid`.
 
-### Map one field on an unapplied Shape
+### Map one field on an unapplied org Shape
 
-A published term can be proposed against one field of the current domain Shape
-version before any product exists. Call `loxtep_meaning` operation
-`create_semantic_proposal`. Omit `data_product_id`.
-
-```json
-{
-  "operation": "create_semantic_proposal",
-  "proposal_type": "shape_field_term",
-  "proposal_payload": {
-    "schema_id": "<domain schema uuid>",
-    "schema_version_id": "<current domain schema version uuid>",
-    "field_path": "operation",
-    "term_id": "<published term id>"
-  }
-}
-```
-
-`term_uri` may be sent instead of `term_id`, or with it when both name the same
-published term. The draft stays `pending`. It does not publish the Shape, apply
-it to a product, or bind the term. Read `mapping` and `disposition` on the
-response, or list the same row with `list_semantic_proposals` and
-`proposal_type` `shape_field_term`. A schema version that is not current is
-refused. The REST body is the same on `POST /semantic-layer/semantic-proposals`.
-The organization is the caller session.
+`create_semantic_proposal` with `proposal_type: "shape_field_term"` proposes a
+published term against one field of the current org Shape version, before any
+product exists. It stays `pending` and binds nothing. Payload and refusals:
+[references/shape-field-term-proposal.md](references/shape-field-term-proposal.md).
 
 ### Organization inference and review
 
-Organization-wide ontology inference and product semantic inference are
-distinct. Use `loxtep_meaning` with `_metadata.skill_name: loxtep-ontology`:
-
-1. `start_ontology_inference` with optional `data_product_ids` (1–50); omit for
-   eligible connected products across the organization. Record `run_id`. This is
-   optional evidence gathering; authored shared meaning needs no product.
-2. `get_ontology_inference_run` with that exact `run_id`. Inspect status,
-   completed counts, and each failed/skipped source. Submission is not
-   completion. Policy may auto-accept eligible mappings.
-3. `list_inferred_ontology` with `needs_review: true`, optionally scoped to one
-   product. Inspect `invalid` rows as well as `items`.
-4. Show the person what needs review and the review link. Accepting or editing
-   an inferred mapping (`review_inferred_ontology`) is a person gesture; an
-   agent call to accept returns `needs_person_review`. Read the review state
-   after the person acts.
-5. `cancel_ontology_inference_run` stops a run when requested. Finished items
-   remain; inspect the returned state rather than promising rollback.
-
-Do not substitute product `request_semantic_inference` for an organization run.
-Graph-inferred mappings use `review_inferred_ontology`; SQL induction proposals
-use `accept_semantic_proposal`, which a person runs in Loxtep. Discover
-available schemas when working against an older deployed version. No mapping
-acceptance proves product readiness.
+Organization-wide ontology inference (`start_ontology_inference` →
+`get_ontology_inference_run` → `list_inferred_ontology`) runs only when the user
+asks. Accepting an inferred mapping is a person gesture (`needs_person_review`).
+Steps and attribution:
+[references/organization-inference.md](references/organization-inference.md).
 
 ## Happy-path flow
 
@@ -258,94 +229,14 @@ Accepting and rejecting are person actions in Loxtep.
 | List knowledge   | `list_canonical_knowledge`   | organization | Optional: `organization_id`, `lifecycle_state`, `content_ref_prefix`                                                                |
 | Update knowledge | `update_canonical_knowledge` | organization | Requires `id`. Send `type` and `lifecycle_state` to correct that same artifact.                                                     |
 
-## Canonical Knowledge Types
+## Canonical knowledge
 
-The semantic layer supports structured organizational knowledge artifacts that
-agents can query for context:
-
-| Type            | Description                                       | Example Use Case                          |
-| --------------- | ------------------------------------------------- | ----------------------------------------- |
-| `strategy`      | Business strategy, mission, vision, goals         | "What is our Q4 revenue target?"          |
-| `positioning`   | Market positioning, competitive differentiation   | "How do we position against competitors?" |
-| `brand_voice`   | Brand voice guidelines, tone, communication style | "Write in our brand voice"                |
-| `org_structure` | Organizational hierarchy, team structure, roles   | "Who owns the sales domain?"              |
-| `process_doc`   | Business processes, procedures, workflows         | "How do we handle customer onboarding?"   |
-
-### Creating Canonical Knowledge
-
-Required on every create: `type`, `title`, `body`, `owner`, `classification`,
-and skill attribution `_metadata: { "skill_name": "loxtep-semantic-layer" }`. A
-call missing `owner` is rejected and nothing is stored. `organization_id` comes
-from the session when it is omitted.
-
-`type` is `strategy`, `positioning`, `brand_voice`, `org_structure`, `policy`,
-or `process_doc`. A `process_doc` create is stored and returned as `process_doc`
-from `create_canonical_knowledge` and `get_canonical_knowledge`.
-
-When `lifecycle_state` is omitted, the artifact is stored as `draft`. Set
-`lifecycle_state` only when that state is the one you mean to record.
-`change_propagation_policy` defaults to `queue_review` when omitted.
-
-```json
-{
-  "operation": "create_canonical_knowledge",
-  "type": "process_doc",
-  "title": "Customer onboarding",
-  "body": "How we onboard a customer, from first request through handoff.",
-  "classification": "internal",
-  "owner": "ops@example.com",
-  "_metadata": { "skill_name": "loxtep-semantic-layer" }
-}
-```
-
-### Retrieving Knowledge
-
-Get by UUID (unchanged):
-
-```json
-{
-  "operation": "get_canonical_knowledge",
-  "id": "<knowledge-uuid>"
-}
-```
-
-Get by wiki `content_ref` (Steward / dogfood):
-
-```json
-{
-  "operation": "get_canonical_knowledge",
-  "content_ref": "wiki:{data_product_id}:{source_page_id}"
-}
-```
-
-List draft wiki pages for a data product (Steward / dogfood):
-
-```json
-{
-  "operation": "list_canonical_knowledge",
-  "lifecycle_state": "draft",
-  "content_ref_prefix": "wiki:{data_product_id}:"
-}
-```
-
-Do not pass both `id` and `content_ref` on get.
-
-### Updating Knowledge
-
-`update_canonical_knowledge` changes the artifact with that `id`. It does not
-create a second artifact. Send `type` and `lifecycle_state` to correct those
-fields on the same record. Read it back with `get_canonical_knowledge` and the
-same `id`.
-
-```json
-{
-  "operation": "update_canonical_knowledge",
-  "id": "<knowledge-uuid>",
-  "type": "process_doc",
-  "lifecycle_state": "draft",
-  "_metadata": { "skill_name": "loxtep-semantic-layer" }
-}
-```
+Organizational knowledge for agents (`strategy`, `positioning`, `brand_voice`,
+`org_structure`, `process_doc`). Create with `create_canonical_knowledge`
+(`type`, `title`, `body`, `owner`, `classification`; omitted `lifecycle_state`
+is `draft`), read with `get_canonical_knowledge` (`id` or `content_ref`), update
+by `id`. Payloads, retrieval patterns and examples:
+[references/canonical-knowledge.md](references/canonical-knowledge.md).
 
 ## Pitfalls
 
@@ -357,18 +248,21 @@ same `id`.
   query/completeness, canonical knowledge, packages, and vocabulary proposal
   review — not graph ontology structure editing.
 - **`search_semantic_layer` with `artifact_types: schema` is not domain
-  schemas.** It searches `schema_registry_cache` / curated artifacts — not
-  `domain_schemas` from `create_schema`. Org **shapes** live under
+  schemas.** It searches `schema_registry_cache` / curated artifacts — not the
+  org shape registry (`domain_schemas`). Org **shapes** live under
   `loxtep_define` `list_schemas` / SDK `client.define.shapes.list`. Pack hits
   for “Product” are **concepts**, not the S&S Product shape you applied to a raw
   data product.
-- **Do not bind a concept onto a DP that already has an applied shape.** Apply
-  the shape to the product; align the shape to the concept in Meaning
-  (`client.define.shapes.align`). See
+- **Do not bind a concept onto a DP that already has an applied shape.** Put the
+  shape on the product through **`define-data-product-shape`**
+  (`submit_shape_proposal` → approve → apply); align the shape to the concept in
+  Meaning (`client.define.shapes.align`). See
   [docs/concepts/type-vs-pack-alignment.md](../../../docs/concepts/type-vs-pack-alignment.md).
-- **Define meaning** = terms (`client.meaning.thesaurus`) + shapes
-  (`client.define.shapes`). Ontology concepts are graph types/relationships
-  (`client.meaning.ontology`, `node_type` lowercase).
+- **Org meaning** = terms (`client.meaning.thesaurus`) + reusable shapes
+  (`client.define.shapes`). A **product's** shape and field meaning go through
+  **`define-data-product-shape`** (`submit_shape_proposal`,
+  `submit_semantic_bindings_proposal`). Ontology concepts are graph
+  types/relationships (`client.meaning.ontology`, `node_type` lowercase).
 - **Catalog search** is **`loxtep_query`** - use that for broad discovery across
   all artifact types. This Agent-Scope Skill is for the semantic-layer-specific
   search and completeness view.

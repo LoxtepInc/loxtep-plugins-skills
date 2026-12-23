@@ -129,7 +129,7 @@ Optionally add project norms to `AGENTS.md` — see
 `loxtep_package_review` review card. They cover Connect → Products ↔ Meaning →
 Use, with Inbox, Observe, and Organization supporting the journey.
 
-### Skills (30 bundles)
+### Skills (31 bundles)
 
 Engineering playbooks: `loxtep-integration-verification`,
 `loxtep-replay-and-recovery`, `loxtep-data-operations`.
@@ -138,13 +138,14 @@ Under `codex/skills/<slug>/SKILL.md`. See
 [docs/skills-user-stories.md](../docs/skills-user-stories.md).
 
 Includes: `loxtep-mcp-session`, `loxtep-auth`, `loxtep-instances`,
-`connect-external-system`, `loxtep-journey-orchestrator`, `data-workflows`,
-`data-product-modeling`, `promote-data-product`, `discover-govern-lineage`,
-`governance-policies`, `org-semantics-quality`, `loxtep-analytics`,
-`loxtep-workspace`, `loxtep-deployments`, `loxtep-queue-tracing`,
-`loxtep-process-intel`, `loxtep-ontology`, `loxtep-procedures`,
-`loxtep-agent-workspace`, `loxtep-sdk`, `loxtep-semantic-layer`,
-`semantic-ontology-mapping`, `mcp-integration`, `report-product-issue`.
+`connect-external-system`, `loxtep-journey-orchestrator`, `onboard-customer`,
+`data-workflows`, `data-product-modeling`, `promote-data-product`,
+`discover-govern-lineage`, `governance-policies`, `org-semantics-quality`,
+`loxtep-analytics`, `loxtep-workspace`, `loxtep-deployments`,
+`loxtep-queue-tracing`, `loxtep-process-intel`, `loxtep-ontology`,
+`loxtep-procedures`, `loxtep-agent-workspace`, `loxtep-sdk`,
+`loxtep-semantic-layer`, `semantic-ontology-mapping`, `mcp-integration`,
+`report-product-issue`.
 
 ## License
 

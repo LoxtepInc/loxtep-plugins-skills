@@ -21,9 +21,10 @@ Do not set a product, bot, or queue display name with `update_data_product`.
 That leaves the runtime label out of the package. Declare a queue label with
 `output_queue_display_name` or `error_queue_display_name` on the owning node (or
 `output_queue_display_name` on the data product for its upstream writer's output
-queue), then lint, push, and scoped deploy. See **`data-workflows`** (Display
-names). If that field is missing from the schema the platform is running, report
-the gap. Do not rename the queue through an API.
+queue), then lint, push, and scoped deploy. See **`data-workflows`**
+(references/display-names.md, Display names). If that field is missing from the
+schema the platform is running, report the gap. Do not rename the queue through
+an API.
 
 A correctly provisioned DP has `workflow_id`, `managed_by: "design-time"`,
 `deployed_by: "workflow-deployment"`, and per-instance runtime bindings after
@@ -115,16 +116,22 @@ author bundle → deploy → verify with `get_data_product`.**
 ### Flow — Review and publish as validated (draft → trusted)
 
 1. `get_data_product` and confirm `schema.fields` is a non-empty list. If it is
-   empty, stop. `create_schema` / `apply_schema` first. A
+   empty, stop and define the shape first with **`define-data-product-shape`**
+   (`get_definition_evidence` → `submit_shape_proposal` → approve → apply). A
    `metadata.schema_version` string is not a schema. Do not mark a primary key,
    bind glossary terms, create quality rules, or call `promote_data_product`
    until fields exist.
 2. `get_promotion_readiness` with `data_product_id` to see prerequisite
    checklist.
 3. Remediate each unsatisfied prerequisite:
-   - Schema version: `update_data_product` with schema `version: "1.0"`.
-   - Field descriptions: `update_data_product` with all fields described.
-   - PII classified: `tag_pii_fields` via `loxtep_define`.
+   - Schema version, field descriptions: they come from the applied shape.
+     Revise it through **`define-data-product-shape`** (`revise_shape_proposal`
+     or a new `submit_shape_proposal`), then approve and apply. (Older guidance
+     used `update_data_product` with schema `version: "1.0"` and described
+     fields; prefer the shape path so the change is reviewed and versioned.)
+   - PII classified: set `pii_classification` on each PII field in a shape
+     proposal (**`define-data-product-shape`**). `tag_pii_fields` flags a domain
+     schema version and sets no classification, so it does not clear the gate.
    - Quality rules: `list_quality_rules` with `view: "effective"` and
      `data_product_id`. Add or override with `create_quality_rule` via
      `loxtep_define`. The gate checks each blocking rule's own `threshold`. A
@@ -134,9 +141,13 @@ author bundle → deploy → verify with `get_data_product`.**
      to add one `quality-rules/{id}.json` node for this product, deploy it, send
      a batch, and confirm `get_quality_score` returns a measured score via
      `loxtep_observe`.
-   - Glossary terms: `append_synonym` via `loxtep_meaning` for each field.
-   - Primary entity: `update_data_product` with
-     `entities[].is_primary + natural_key`.
+   - Glossary terms on fields: `submit_semantic_bindings_proposal`
+     (**`define-data-product-shape`**), approved and applied. `append_synonym`
+     via `loxtep_meaning` adds an alias to an org term; it does not bind a
+     field.
+   - Primary entity / key: mark `is_primary_key` on the shape and apply it
+     (`schema.key` and the primary entity `natural_key` follow). Older guidance
+     used `update_data_product` with `entities[].is_primary + natural_key`.
 4. `get_promotion_readiness` again to verify all prerequisites satisfied.
 5. `promote_data_product` to advance trust tier (see
    **`promote-data-product`**).
@@ -175,7 +186,9 @@ author bundle → deploy → verify with `get_data_product`.**
 2. Use `snake_case` naming, business vocabulary (not system names).
 3. Mark PII fields, set governance classification.
 4. Version: additive = minor bump, breaking = major bump.
-5. `update_data_product` with versioned schema in the `schema` field.
+5. Hand the design to **`define-data-product-shape`**: `submit_shape_proposal`
+   with those fields once the product exists and has evidence. (Older guidance
+   wrote the versioned schema with `update_data_product`.)
 
 ### Flow — Bind an existing runtime queue (BYOL)
 

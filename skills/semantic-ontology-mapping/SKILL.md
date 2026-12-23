@@ -22,6 +22,19 @@ consumer, not a prerequisite. Return verified artifact IDs and unresolved
 questions. Do not equate an accepted proposal with a materialized mapping or
 apply bronze/silver/gold readiness to shared meaning.
 
+## Defining a data product? Use `define-data-product-shape`
+
+When the work is "what are this product's fields, keys and grain" or "what does
+this product's field mean", load **`define-data-product-shape`**:
+`get_definition_evidence` → `submit_shape_proposal` (shape) and
+`submit_semantic_bindings_proposal` (field meaning) → a person approves → apply.
+That is the one path for a product's shape and field meaning.
+
+This skill is the method for shared, organization-level meaning: terms,
+concepts, crosswalks, overrides and conflicts that many products reuse. The
+org-level schema and vocabulary operations below maintain that shared layer;
+they are not a way to define a product.
+
 ## When to use
 
 - "**Semantic** mapping", "**ontology** design", "**process** mapping",
@@ -54,8 +67,9 @@ Model **deltas**, not the entire universe:
 
 ### Shape → product and shape → concept (never product → concept)
 
-- **Apply the org shape** (e.g. S&S Product via `apply_schema`) to the raw data
-  product. That is shape → product.
+- **Adopt the org shape** (e.g. S&S Product) on the raw data product through
+  **`define-data-product-shape`**: propose it with `submit_shape_proposal`, get
+  it approved, apply it. That is shape → product.
 - **Align that shape** to a pack/org concept (schema.org/Product) on the
   **shape** in Meaning — inherit non-divergent properties, override the rest.
 - **Do not** bind Schema.org Product (or another concept) onto the same data
@@ -193,89 +207,53 @@ Agents propose; people publish. Full contract:
    - **Canonical renaming:** Neutral umbrella term + qualified subtypes
    - **Context namespacing:** `sales.customer` vs `finance.customer`
    - **Polyhierarchy:** Concept exists in multiple taxonomies
-4. Register resolution: `create_term` with aliases.
-5. Update affected data products' `business_glossary`.
-
-## Process Decomposition Levels
-
-| Level | Scope            | Maps To                   |
-| ----- | ---------------- | ------------------------- |
-| L0    | Value chain      | Organization strategy     |
-| L1    | Process area     | Domain in Loxtep          |
-| L2    | Discrete process | Workflow in Loxtep        |
-| L3    | Activity         | Workflow node (transform) |
-| L4    | Task             | Individual operation      |
+4. Register resolution: `create_term` with aliases (org vocabulary).
+5. Update affected products' field meaning with a semantic bindings proposal
+   (`define-data-product-shape`), not by editing `business_glossary` directly.
 
 ## MCP mapping
 
-| `operation`                                       | Facade           | Scope        | Notes                                                       |
-| ------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------- |
-| `create_term`                                     | `loxtep_meaning` | organization | Canonical term + aliases                                    |
-| `sync_vocabulary`                                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                        |
-| `resolve_canonical_key`                           | `loxtep_meaning` | organization | Alias → canonical resolution                                |
-| `create_schema` / `apply_schema` / `patch_schema` | `loxtep_define`  | organization | Domain **shapes** (not DP schemas)                          |
-| `create_ontology_concept`                         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                |
-| `create_ontology_relationship`                    | `loxtep_meaning` | organization | Edge between entity types                                   |
-| `get_ontology_relationships`                      | `loxtep_meaning` | organization | Query graph edges                                           |
-| `update_ontology_concept`                         | `loxtep_meaning` | organization | Modify concept definition                                   |
-| `delete_ontology_concept`                         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                     |
-| `register_namespace_mapping`                      | `loxtep_meaning` | organization | Cross-system prefix mapping                                 |
-| `list_namespace_mappings`                         | `loxtep_meaning` | organization | View registered namespaces                                  |
-| `create_enterprise_override`                      | `loxtep_meaning` | organization | Delta when pack baseline wrong                              |
-| `list_enterprise_overrides`                       | `loxtep_meaning` | organization | Audit active/proposed overrides                             |
-| `resolve_semantic_gap`                            | `loxtep_meaning` | organization | Close gap issue + create override                           |
-| `request_semantic_inference`                      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key` |
-| `get_semantic_inference`                          | `loxtep_meaning` | organization | Read the hosted inference snapshot                          |
-| `promote_semantic_inference`                      | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
-| `apply_glossary_bindings`                         | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
-| `discover_ontology_relationships`                 | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                     |
-| `accept_ontology_relationships`                   | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
+| `operation`                       | Facade           | Scope        | Notes                                                                          |
+| --------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------------------ |
+| `create_term`                     | `loxtep_meaning` | organization | Canonical term + aliases                                                       |
+| `sync_vocabulary`                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                                           |
+| `resolve_canonical_key`           | `loxtep_meaning` | organization | Alias → canonical resolution                                                   |
+| `create_schema` / `patch_schema`  | `loxtep_define`  | organization | Org-level reusable **shapes** only. A product's shape: `submit_shape_proposal` |
+| `create_ontology_concept`         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                                   |
+| `create_ontology_relationship`    | `loxtep_meaning` | organization | Edge between entity types                                                      |
+| `get_ontology_relationships`      | `loxtep_meaning` | organization | Query graph edges                                                              |
+| `update_ontology_concept`         | `loxtep_meaning` | organization | Modify concept definition                                                      |
+| `delete_ontology_concept`         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                                        |
+| `register_namespace_mapping`      | `loxtep_meaning` | organization | Cross-system prefix mapping                                                    |
+| `list_namespace_mappings`         | `loxtep_meaning` | organization | View registered namespaces                                                     |
+| `create_enterprise_override`      | `loxtep_meaning` | organization | Delta when pack baseline wrong                                                 |
+| `list_enterprise_overrides`       | `loxtep_meaning` | organization | Audit active/proposed overrides                                                |
+| `resolve_semantic_gap`            | `loxtep_meaning` | organization | Close gap issue + create override                                              |
+| `request_semantic_inference`      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key`                    |
+| `get_semantic_inference`          | `loxtep_meaning` | organization | Read the hosted inference snapshot                                             |
+| `promote_semantic_inference`      | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
+| `apply_glossary_bindings`         | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
+| `discover_ontology_relationships` | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                                        |
+| `accept_ontology_relationships`   | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
 
-`apply_glossary_bindings` uses `target_identifiers[0]` on
-`metadata.semantic_mapping.entries` where `target_kind` is `glossary_term` and
-`source_path` is set. A UUID matches the glossary term name or `term_id`. A
-plain name matches the name. A miss of either creates a glossary term named that
-key. An absolute IRI (`scheme:`, including `urn:patch:term:v1:*`) resolves
-through the thesaurus (`term_uri`, then the SKOS canonical key; soft-deleted
-rows are ignored) and must link a glossary term in the same organization.
-Otherwise the call is HTTP 422 `Unresolvable glossary target: <key>`
-(`error.details.term_key`; `WebError.kind` is `unprocessable`) and nothing is
-written. That 422 is raised while resolving targets, before any write. When
-every target resolves, the glossary term create, the annotation insert, and the
-schema cache update commit in one database transaction. A failure in any of
-those three rolls all three back and surfaces a `WebError` (HTTP 500, kind
-`internal`) whose message is the failed step. The trust-mutation audit and the
-`glossary_bindings_completed` event run only after that transaction commits.
-`process-glossary-bindings-requested` uses the same function.
+Person-only `apply_glossary_bindings` resolution and its 422/500 errors:
+[references/glossary-bindings-apply.md](references/glossary-bindings-apply.md).
 
-**Define meaning** = terms + shapes. Ontology concepts are graph types /
-relationships — use them after terms/shapes exist when you need typed edges.
+**Org meaning** = terms + reusable shapes. A **product's** meaning = its shape
+and semantic bindings through **`define-data-product-shape`**. Ontology concepts
+are graph types / relationships — use them after terms/shapes exist when you
+need typed edges.
 
 ## SDK mapping
 
-| Concern                           | SDK                                                                      |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| Terms / sync / overrides          | `client.meaning.thesaurus.*`                                             |
-| Domain shapes                     | `client.define.shapes.*` (`create` / `list` / `get` / `apply` / `align`) |
-| Ontology concepts / relationships | `client.meaning.ontology.*` (`node_type: 'entity'`, not `'Entity'`)      |
-| Proposal review                   | `client.meaning.proposals.*`                                             |
-| Bundle import                     | `client.meaning.bundles.import`                                          |
-
-Do not claim full MCP↔SDK parity for namespace mappings or
-`resolve_semantic_gap` (still MCP-only).
+Terms, domain shapes, ontology, proposals and bundles: see
+[references/sdk-mapping.md](references/sdk-mapping.md).
 
 ## Coupling with data-product-modeling
 
-| Semantic Artifact       | Data Product Artifact              |
-| ----------------------- | ---------------------------------- |
-| Concept                 | Schema fields                      |
-| Concept definition      | `metadata.business_glossary` entry |
-| Relationship (produces) | Lineage edge (source → consumer)   |
-| Process input           | Source DP consumed by workflow     |
-| Process output          | Consumer DP produced by workflow   |
-| Crosswalk mapping       | Field-level lineage transformation |
-| Taxonomy term           | `metadata.tags` + domain           |
-| Controlled vocabulary   | Schema enum values                 |
+How semantic artifacts map onto product artifacts, and the L0–L4 process
+decomposition levels:
+[references/process-levels-and-coupling.md](references/process-levels-and-coupling.md).
 
 ## Anti-Patterns
 
@@ -297,26 +275,11 @@ Do not claim full MCP↔SDK parity for namespace mappings or
   shape's `is_primary_key` fields, projected onto `data_products.schema` by
   apply. Iceberg reads that snapshot. Use `define-data-product-shape` for the
   shape, pin, and snapshot.
-- **Do not infer keys or relations from `*_id` names.** Semantic connect /
-  ontology induction treats a field as an identifier when it is a declared key
-  on the data-product schema path, or when Postgres / MySQL catalog PRIMARY KEY
-  flags are cached on the connector (`postgres`, `postgresql`, `mysql`,
-  `mysql-source`). Those four types DEFER without samples when the cache is
-  missing or stale. Databricks, Snowflake, Redshift, BigQuery, and Athena keep
-  sample inference. On the semantic connect path only, high-confidence bindings
-  still stay `needs_review` when any field mapping needs review. Org-wide
-  inference auto-accepts on threshold plus override conflict only. Declare
-  `references_shape` as a non-empty string. REST and MCP shape schemas, proposal
-  accept, apply, normalize, and schema cache sync keep it; an object, array, or
-  empty string is HTTP 400. The target shape does not have to exist. The SDK
-  still has no reference field, and Studio has no picker. Set
-  `reference_cardinality` (`one`, `zero_or_one`, `one_or_more`, or
-  `zero_or_more`) on every `references_shape` field. **Meaning → Shapes** and
-  **Edit shape** write it. Graph sync reads `references_shape` as the target
-  node scope and does not resolve it to a data product. Postgres and MySQL
-  source FKs are read from the database catalog. Duplicate FKs on one column
-  fail Test / listing / sync (`AMBIGUOUS_CATALOG_FK`); fix the source
-  constraint.
+- **Do not infer keys or relations from `*_id` names.** Keys are declared on the
+  product's shape (`is_primary_key`) or read from Postgres / MySQL catalogs.
+  Declare references with `references_shape` + `reference_cardinality` on the
+  shape. Detail:
+  [references/keys-and-references.md](references/keys-and-references.md).
 - **Confusing with loxtep-ontology:** That Agent-Scope Skill is for MCP CRUD
   operations on ontology entities. This Agent-Scope Skill is the _methodology_
   for deciding what to create.
