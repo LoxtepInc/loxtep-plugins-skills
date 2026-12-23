@@ -1,0 +1,151 @@
+# Definition workflow: every response, refusal and recovery
+
+Load this when a definition call is refused or returns a field you do not recognize: `malformed_schema`, `schema_document_disagreement`, `unrecognized_constraint`, `primary_key_changed`, `stale_proposal`, `apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`, `ambiguous_workspace_bind`, or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
+
+## Workflow
+
+1. `list_data_products` — read `processing_role` or `kind`. Medallion `bronze` /
+   Raw is not the processing role.
+2. `start_definition_procedure_run` for the product you will define.
+3. `get_definition_evidence` — note `evidence_id`, `revision`, sample `state`,
+   provenance, sampling window, coverage limitations, and `concept_matches`
+   (shape-match `fields` plus `fold_in`). Those are suggestions, not bindings.
+4. `submit_shape_proposal` with `base_definition_revision` from the evidence
+   revision. Include evidence refs, rationale, uncertainty, conflicts, and
+   unresolved decisions. Declare Shape waist fields on `proposed_definition`:
+   `grain` (what one row represents), `temporal_mode` (`current_state` | `event`
+   | `scd2` | `as_of_snapshot`; SCD2 also needs `valid_from_field` /
+   `valid_to_field`), and `reference_cardinality` on every `references_shape`
+   field (`one` | `zero_or_one` | `one_or_more` | `zero_or_more`). These are
+   suggestions at In Progress and required for Ready when the org policy blocks
+   those gates. Submit one schema document on `proposed_definition` as
+   `definition` or `targetSchema`. Submitted `is_pii` is stored as `pii_tagged`.
+5. An authorized principal calls `approve_definition_proposal` for that exact
+   revision. For a shape proposal, that response (and
+   `POST /semantic-layer/product-definition` with `"action": "approve"`)
+   includes `field_control_change` (`{ before, after }`, each with `pii_fields`,
+   `masked_fields`, and `redacted_fields`) comparing the lists stored on the
+   product to the lists the next Shape would write, without writing the product.
+   A missing product schema gives empty `before` lists. If a stored control list
+   (`schema.pii_fields`, `schema.field_controls`,
+   `schema.field_controls.masked_fields`, or
+   `schema.field_controls.redacted_fields`) is present and malformed (not an
+   object / not an array of non-empty field names), approval fails with
+   `malformed_schema` (HTTP 409 on REST) and stays pending. Semantic-binding
+   proposals do not return `field_control_change`. When both `definition` and
+   `targetSchema` are present and disagree, approve and apply refuse before the
+   approval row changes with `schema_document_disagreement`
+   (`definition and targetSchema disagree. Submit one schema document.`, HTTP
+   409 on REST). When both `is_pii` and `pii_tagged` are present on a field and
+   disagree, refuse before approval with HTTP 400
+   `is_pii and pii_tagged disagree on field <name>`. Misspelled JSON Schema
+   keyword checks walk whichever document will be stored (`definition` or
+   `targetSchema`), so a misspelled keyword on `targetSchema` is refused before
+   approval with `unrecognized_constraint`. PII vs product sensitivity
+   (`classification` / `sensitivity_tier`): see
+   [Field handling across Shape versions](../../../../docs/concepts/shape-application-catalog-snapshot.md#field-handling-across-shape-versions).
+   Checked against source and unit tests, not a live API. Revising cancels the
+   approval. `revise_shape_proposal` stores the new revision against the Shape
+   version applied now. Pass `base_definition_revision` and evidence refs from
+   the latest `get_definition_evidence` revision. When the submitted base, the
+   evidence revision, and the applied version disagree, revise is refused before
+   a review task is opened and the message names each revision. Start a fresh
+   proposal with `submit_shape_proposal` and `base_definition_revision` set to
+   the applied revision. Leave the earlier proposal as it is. Revise does not
+   apply the proposal.
+6. `apply_definition_proposal`. The response includes `catalog_snapshot`.
+   `schema.key` there is the storage key. The version this product pins is
+   published with `status` `active` on `domain_schema_versions`. Other versions
+   and other products keep their status and pins. A version label that cannot be
+   published throws, and the pin is not written. Retrying an applied revision
+   restores the accepted schema document and PII flags in place on the same
+   `schema_version_id` when the primary key is unchanged (`schema.key` and
+   retained events stay), then syncs the catalog snapshot. It does not create
+   another shape. If restoring would change the primary key, replay is refused
+   with `primary_key_changed`
+   (`Restore is refused because it would change the primary key. schema.key stays unchanged.`,
+   HTTP 409 on REST) and `schema.key` stays unchanged. A shape apply does not
+   include `field_bindings`. It does not return `field_control_change`. Apply
+   writes the `after` lists onto `schema.pii_fields`, `schema.sensitive_fields`,
+   `schema.field_controls`, and `governance.pii_fields`.
+7. `submit_semantic_bindings_proposal` separately. Shape approval does not
+   accept ontology mappings. Semantic bindings do not write `schema.key`. Map
+   each field with its full Shape path (`patch_context.account_key`,
+   `items[].sku`), not the last segment. A bare name is accepted only when one
+   field has that leaf. Several matches throw and name each full path.
+8. Approve that revision, then apply it. The apply result includes
+   `field_bindings` next to `catalog_snapshot`. Each row has `accepted_path`
+   (the path you sent, with a `$.` root removed) and `materialized_path` (the
+   full path stored on `metadata.field_glossary_map`). They are equal when you
+   sent the full path. A unique bare name keeps that name as `accepted_path` and
+   stores the full path as `materialized_path`. An apply with no extractable
+   field mapping still returns `field_bindings: []`. Re-applying an
+   already-applied, accepted `product_semantic_bindings` revision does not
+   return the stored receipt as the glossary. When `base_definition_revision` is
+   `any` or the current shape revision, it rewrites
+   `metadata.field_glossary_map` from that proposal's `field_mappings` and
+   returns fresh `field_bindings` with `idempotent_replay: true`.
+   Classifications, field controls, identity, and `binding_inheritance` stay.
+   The stored apply receipt is left as history. A base that is neither throws
+   `stale_proposal` and writes nothing. Rematerialize with no usable
+   `field_bindings` throws `apply_failed`. Shape replay restores the accepted
+   schema document and PII flags in place on the same `schema_version_id` when
+   the primary key is unchanged, then syncs the catalog snapshot. It does not
+   add `field_bindings`. If restoring would change the primary key, replay is
+   refused with `primary_key_changed` (HTTP 409 on REST) and `schema.key` stays
+   unchanged. POST `/semantic-layer/product-definition` with `"action": "apply"`
+   returns the same apply object in `data`. Approve and get do not add
+   `field_bindings`.
+9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
+   `effective_glossary`. On `effective_shape.fields`, `required` and `nullable`
+   are set only for names in `definition.properties`. `required` is true when
+   that name is also in `definition.required` (the key must be present).
+   `nullable` is whether the property value may be null. They are independent. A
+   field already in `fields` but missing from `properties` keeps the stored
+   flags. `identifier_present` means the applied shape marked `is_primary_key`.
+   `storage_key_present` means Iceberg can use the catalog snapshot. Status also
+   returns `shape_document_repair`: `null` or
+   `{ code: 'applied_shape_document_restore' | 'primary_key_changed', schema_version_id, semantic_proposal_id, tool: 'apply_definition_proposal' | null, effect }`.
+   When `code` is `applied_shape_document_restore`, `tool` is
+   `apply_definition_proposal`, `blockers` includes
+   `{ code: 'applied_shape_document_restore', message: shape_document_repair.effect }`,
+   and `permitted_next_actions` includes `apply_definition_proposal`. When
+   `code` is `primary_key_changed`, `tool` is `null` and `effect` is
+   `Restore is refused because it would change the primary key. schema.key stays unchanged.`
+   Status also returns `unrecognized_constraints` (`path`, `keyword`,
+   `spec_keyword`) when the applied shape uses a snake_case JSON Schema keyword
+   such as `additional_properties`. That is blocker `unrecognized_constraint`.
+   Fix the spelling on that version with
+   `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`: send
+   only `definition`, correct every misspelling at once, and change nothing
+   else. The version id stays. When `blockers` include `storage_key_conflict`, a
+   shape is applied: `apply_definition_proposal` or `apply_schema` with matching
+   keys. When no shape is applied, `PUT /dataproducts/{id}` with a matching
+   `schema.key` is the only fix; MCP `update_data_product` does not.
+   `catalog_refresh` rewrites a stale snapshot from an already-applied shape; it
+   does not repair `DeclaredKeyConflictError`. Do not submit another shape for a
+   missing `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`)
+   has `schema_version_id`, `semantic_proposal_id` (null when there is no
+   current decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
+   and `path_exceptions`. Status fails with code
+   `glossary_bindings_not_effective` when a materialized or accepted path from
+   the current same-revision decision is missing from
+   `metadata.field_glossary_map`, or when a recovered non-empty decision's
+   `glossary_term_count` disagrees with the map. The message names the schema
+   version, missing paths, paths still in the map, and the proposal to re-apply.
+   MCP returns `success: false`, `error` set to that message, and `message` set
+   to the code. `GET /dataproducts/dataproducts/{data_product_id}` and
+   `GET /semantic-layer/product-definition?data_product_id=` return HTTP 409
+   with `error.details.code` `glossary_bindings_not_effective`. POST has no
+   status action. Recovery: re-apply that named semantic proposal (step 8).
+   Resume with `list_runs` and the stored procedure context instead of repeating
+   completed steps.
+
+`list_definition_proposals` and `submit_semantic_bindings_proposal` take
+optional `project_id` and `instance_id`. Omitting both keeps organization scope.
+Sending one without the other fails with `ambiguous_workspace_bind`
+(`Workspace bind requires both project_id and instance_id. Refusing to guess the missing pin.`).
+When both are set, the instance is any live instance in the organization (a
+stage copy is allowed) and a named data product must belong to that project. A
+session bind supplies both when the arguments are omitted. A lone
+`X-Loxtep-Instance-Id` does not fill `project_id`.

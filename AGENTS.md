@@ -129,6 +129,7 @@ key parameters.
 | `search_memories` | organization | — | — |
 | `forget_memory` | organization | — | — |
 | `submit_agent_report` | organization | — | — |
+| `get_journey_state` | organization | `project_id` | `data_product_id` |
 
 ```json
 { "operation": "get_current_user" }
@@ -190,6 +191,9 @@ key parameters.
 | Operation | Scope | Required | Optional |
 | --- | --- | --- | --- |
 | `get_entity_schemas` | project | `project_id` | `pattern` |
+| `resolve_publication_target` | project | — | — |
+| `plan_publication` | project | — | — |
+| `publish_declarations` | project | — | — |
 | `save_workflow_bundle` | project | `project_id`, `files` | `dry_run` |
 | `list_workflows` | project | `project_id` | — |
 | `get_workflow` | project | `project_id`, `workflow_id` | — |
@@ -515,6 +519,7 @@ rejected, and a check that cannot complete blocks the operation.
 | `loxtep-semantic-layer` | Use when the user wants to search the semantic layer, retrieve semantic artifacts, check semantic… |
 | `loxtep-workspace` | Workspace versions, snapshots, restore, and compare for Loxtep projects. |
 | `mcp-integration` | Configure and validate Loxtep hosted MCP access for agents — OAuth to mcp.loxtep.io, map the ten… |
+| `onboard-customer` | Use when onboarding a customer or project from an empty org to a Ready data product, or when the… |
 | `org-semantics-quality` | Use when the user wants to define schemas, tag PII fields, manage quality rules, or govern data… |
 | `promote-data-product` | Use when a data product should move along the semantic medallion axis (Raw → In Progress → Ready),… |
 | `report-product-issue` | Report a Loxtep bug, suggest an improvement, or send other product feedback from the installation… |

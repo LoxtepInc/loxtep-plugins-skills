@@ -85,7 +85,8 @@ dependencies** in the process graph. Import/export JSON-LD graphs.
 
 1. `list_runs` with required `data_product_id` (MCP session org applies).
 2. Response includes `runs[]` with `procedure_run_id`, `status`,
-   `approval_request_id`, `procedure_id`, `current_step_order`, `context`.
+   `approval_request_id`, `procedure_id`, `current_step_id` (the step `@id` the run
+   is on — not a position), `context`.
 3. Use this to answer “did enqueue happen?” — do **not** scrape HITL rows for
    run ids.
 4. **`start_run` is not on customer MCP.** Enqueue is event-driven (`pko-engine`
