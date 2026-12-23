@@ -191,6 +191,9 @@ key parameters.
 | Operation | Scope | Required | Optional |
 | --- | --- | --- | --- |
 | `get_entity_schemas` | project | `project_id` | `pattern` |
+| `resolve_publication_target` | project | — | — |
+| `plan_publication` | project | — | — |
+| `publish_declarations` | project | — | — |
 | `save_workflow_bundle` | project | `project_id`, `files` | `dry_run` |
 | `list_workflows` | project | `project_id` | — |
 | `get_workflow` | project | `project_id`, `workflow_id` | — |

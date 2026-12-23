@@ -49,7 +49,10 @@ product's shape and field meaning is **`define-data-product-shape`**
    and `deprecated` to `archived`. An update that omits `fields`, `definition`,
    and `status` is rejected with `fields, definition, or status is required`.
    `update_schema` writes that exact `schema_version_id` and writes
-   `description` onto the Shape summary. `get_schema`, `list_schema_versions`,
+   `description` onto the Shape summary. Omit `metadata` to keep the stored
+   version metadata. `metadata: {}` clears that object. A non-empty `metadata`
+   object replaces the stored object, and keys left out are removed. `null` is
+   rejected. `get_schema`, `list_schema_versions`,
    and `list_schemas` return that summary. `patch_schema` edits the other
    summary fields (name, lifecycle, owner, and alignment). A description-only
    `update_schema` leaves fields, concept bindings, and the JSON Schema
