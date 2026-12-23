@@ -1,6 +1,8 @@
 # Private connectivity, runtime inspection and upgrades
 
-Load this when the source is not reachable from the public internet, when `connectors-private-512` is missing, or before an instance upgrade or redeploy that could change VPC attachment.
+Load this when the source is not reachable from the public internet, when
+`connectors-private-512` is missing, or before an instance upgrade or redeploy
+that could change VPC attachment.
 
 ## 2. Public vs private connectivity
 

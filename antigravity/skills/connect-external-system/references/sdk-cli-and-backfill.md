@@ -2,7 +2,9 @@
 
 # SDK, CLI and MongoDB backfill reset
 
-Load this for SDK/CLI connector methods, or when the user wants to restart a paused MongoDB backfill (`reset_backfill`) and you need its responses and failure codes.
+Load this for SDK/CLI connector methods, or when the user wants to restart a
+paused MongoDB backfill (`reset_backfill`) and you need its responses and
+failure codes.
 
 ## SDK and CLI (actual methods)
 

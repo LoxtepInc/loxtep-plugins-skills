@@ -1,6 +1,7 @@
 # Pitfalls and known gaps
 
-Load this when a connector call behaves unexpectedly and the short pitfall list in SKILL.md does not cover it, or before inventing an API that may not exist.
+Load this when a connector call behaves unexpectedly and the short pitfall list
+in SKILL.md does not cover it, or before inventing an API that may not exist.
 
 ## Pitfalls
 
