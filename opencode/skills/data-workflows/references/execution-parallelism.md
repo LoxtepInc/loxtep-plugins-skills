@@ -2,7 +2,8 @@
 
 # Native execution parallelism (fanout and partitioning)
 
-Load this when a node needs more than one worker, or the user asks to change `partition_count` / `transition_partitions`.
+Load this when a node needs more than one worker, or the user asks to change
+`partition_count` / `transition_partitions`.
 
 ## Choose native execution parallelism
 

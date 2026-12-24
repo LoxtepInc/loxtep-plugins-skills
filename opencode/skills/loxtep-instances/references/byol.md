@@ -2,7 +2,9 @@
 
 # Bring your own Lambda (BYOL)
 
-Load this when the user registers, updates, lists, deregisters or reconciles a customer-deployed Lambda (`register_custom_bot` and related) on a dedicated instance, or a BYOL call fails.
+Load this when the user registers, updates, lists, deregisters or reconciles a
+customer-deployed Lambda (`register_custom_bot` and related) on a dedicated
+instance, or a BYOL call fails.
 
 ## Bring your own Lambda (BYOL)
 

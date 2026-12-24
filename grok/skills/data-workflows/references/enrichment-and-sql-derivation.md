@@ -2,7 +2,9 @@
 
 # Enrichment, SQL derivation and multi-supplier fan-in
 
-Load this when the workflow reads another data product (`data-product-trigger` head), uses `zip_arrays` / `explode_array`, runs a SQL `query_trigger`, or merges several suppliers.
+Load this when the workflow reads another data product (`data-product-trigger`
+head), uses `zip_arrays` / `explode_array`, runs a SQL `query_trigger`, or
+merges several suppliers.
 
 ### Flow F — Enrich/stage from an existing data product (enrichment workflow)
 
@@ -111,6 +113,53 @@ selection): `drop` on empty → `transformed_events: []`, `event_count: 0`;
 {
   "transform_type": "explode_array",
   "operation_config": { "field": "items", "on_empty": "drop" }
+}
+```
+
+**`filter`** — keep or drop one event with a JavaScript expression.
+`operation_config.condition` is that expression, compiled with `event` in scope
+(`new Function('event', 'return ' + condition + ';')`). A truthy result passes
+the event through unchanged. A falsy result drops it (`data: []`, warning
+`Event did not pass filter condition`). `preview_transform` and REST
+`POST /workflows/projects/{project_id}/preview/transformation` report a drop as
+`transformed_events: []` and `event_count: 0`. A throw or a compile failure
+throws `EXECUTION_ERROR` (`Filter condition evaluation failed: …`).
+`TransformService.execute` rethrows that as `TransformServiceError`
+(`code: 'EXECUTION_ERROR'`). At runtime the original event goes to the error
+queue and the bot continues through the rest of the batch. `preview_transform`
+and that same REST preview reject with `TransformServiceError`
+(`code: 'EXECUTION_ERROR'`). Minimal config:
+
+```json
+{
+  "transform_type": "filter",
+  "operation_config": { "condition": "event.status === 'active'" }
+}
+```
+
+**`execute_code_function`** — custom JavaScript for one event. The body compiles
+as an async function of `(event, parameters)`, so `await` and a returned promise
+or thenable settle before the event is emitted. A returned non-array object
+replaces the event data. A returned primitive or array is stored on
+`event._result`. Returning `undefined` or `null` keeps in-place mutations to
+`event`. A throw, a rejected promise, or a result that does not settle within 30
+seconds fails that event only with `EXECUTION_ERROR`
+(`Code execution failed: …`). At runtime the original event goes to the error
+queue. `preview_transform` and REST
+`POST /workflows/projects/{project_id}/preview/transformation` reject with
+`TransformServiceError` (`code: 'EXECUTION_ERROR'`). Bot batching, read
+checkpoints, and write checkpoints are unchanged. Saved connector credentials,
+secret values, and authenticated API clients are not provided. The code can use
+only `event`, `parameters`, and globals already in the process (`AsyncFunction`,
+not a full sandbox). `parameters` is optional. Minimal config:
+
+```json
+{
+  "transform_type": "execute_code_function",
+  "operation_config": {
+    "code": "return Promise.resolve({ ...event, enriched: true });",
+    "parameters": { "label": "enriched" }
+  }
 }
 ```
 

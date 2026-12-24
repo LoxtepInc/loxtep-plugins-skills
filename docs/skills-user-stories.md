@@ -70,8 +70,8 @@ Platform PKO procedures: `platform-backend/graph/platform-pko/` · architecture:
 
 ### Cross-cutting
 
-| ID  | Story                                                                  | Primary skill                     |
-| --- | ---------------------------------------------------------------------- | --------------------------------- |
+| ID  | Story                                                                  | Primary skill                                                          |
+| --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | S16 | Orchestrate Connect → Products ↔ Meaning → Use, with Inbox and Observe | **`onboard-customer`** (routed from **`loxtep-journey-orchestrator`**) |
 
 ---
@@ -105,14 +105,14 @@ Platform PKO procedures: `platform-backend/graph/platform-pko/` · architecture:
 
 ## S16 — Journey orchestrator (Connect → Products ↔ Meaning → Use)
 
-| Field             | Detail                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Persona**       | Agent or power user driving a data goal end-to-end                                                                                            |
-| **PKO**           | Master graph `loxtep-data-to-ai-ready.jsonld`                                                                                                 |
+| Field             | Detail                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Persona**       | Agent or power user driving a data goal end-to-end                                                                                                     |
+| **PKO**           | Master graph `loxtep-data-to-ai-ready.jsonld`                                                                                                          |
 | **Happy path**    | Loop: `get_journey_state` → do `next_operation` with its skill → read state again. Stages: project → connect → ingest → define → quality → ready → use |
-| **Cross-track**   | P3 hands off to CDLC via `procedure#bridge-dp-semantics-to-cdlc` and `procedure#cdlc-memory-promotion-intake`                                 |
-| **Primary skill** | **`onboard-customer`** (router: **`loxtep-journey-orchestrator`**)                                                                           |
-| **Supporting**    | `connect-external-system`, `data-workflows`, `loxtep-deployments`, `define-data-product-shape`, `promote-data-product`, `governance-policies` |
+| **Cross-track**   | P3 hands off to CDLC via `procedure#bridge-dp-semantics-to-cdlc` and `procedure#cdlc-memory-promotion-intake`                                          |
+| **Primary skill** | **`onboard-customer`** (router: **`loxtep-journey-orchestrator`**)                                                                                     |
+| **Supporting**    | `connect-external-system`, `data-workflows`, `loxtep-deployments`, `define-data-product-shape`, `promote-data-product`, `governance-policies`          |
 
 ---
 

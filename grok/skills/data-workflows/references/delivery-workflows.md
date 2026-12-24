@@ -2,7 +2,9 @@
 
 # Delivery workflows (Flow D) — full reference
 
-Load this when you author an outbound delivery workflow: Target `delivery_config` keys (Postgres, `mongodb-destination`), transforms between head and Target, delivery grants, and the copy-paste bundle.
+Load this when you author an outbound delivery workflow: Target
+`delivery_config` keys (Postgres, `mongodb-destination`), transforms between
+head and Target, delivery grants, and the copy-paste bundle.
 
 ### Flow D — Delivery workflow with Target connection (S3)
 

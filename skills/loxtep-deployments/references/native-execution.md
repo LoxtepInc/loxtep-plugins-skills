@@ -1,6 +1,8 @@
 # Verify native execution settings after deploy
 
-Load this when a deployment changes node parallelism (fanout, partitioning, `dynamic_fanout`, `partition_count`) and you must verify the native worker set and checkpoints.
+Load this when a deployment changes node parallelism (fanout, partitioning,
+`dynamic_fanout`, `partition_count`) and you must verify the native worker set
+and checkpoints.
 
 ## Verify native execution settings
 

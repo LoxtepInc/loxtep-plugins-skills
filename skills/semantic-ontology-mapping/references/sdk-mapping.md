@@ -1,6 +1,7 @@
 # SDK mapping (semantic-ontology-mapping)
 
-Load this when you call the SDK instead of MCP for terms, shapes, ontology, proposals or bundles.
+Load this when you call the SDK instead of MCP for terms, shapes, ontology,
+proposals or bundles.
 
 | Concern                           | SDK                                                                      |
 | --------------------------------- | ------------------------------------------------------------------------ |
@@ -12,4 +13,3 @@ Load this when you call the SDK instead of MCP for terms, shapes, ontology, prop
 
 Do not claim full MCP↔SDK parity for namespace mappings or
 `resolve_semantic_gap` (still MCP-only).
-

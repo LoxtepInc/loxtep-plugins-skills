@@ -2,7 +2,8 @@
 
 # Node source checkpoints and bot pause
 
-Load this when the user authorizes moving a node's source position (`set_node_checkpoint`) or pausing/unpausing a bot (`save_bot`).
+Load this when the user authorizes moving a node's source position
+(`set_node_checkpoint`) or pausing/unpausing a bot (`save_bot`).
 
 ## `set_node_checkpoint`
 

@@ -1,6 +1,8 @@
 # create_instance: self-hosted shape and refused patterns
 
-Load this when you create a self-hosted instance, or `create_instance` returns a 400 (`Unrecognized key`, platform-owned field, plan/hosting mismatch, `missing_tier_role`).
+Load this when you create a self-hosted instance, or `create_instance` returns a
+400 (`Unrecognized key`, platform-owned field, plan/hosting mismatch,
+`missing_tier_role`).
 
 ### Self-hosted example (shape)
 

@@ -2,7 +2,8 @@
 
 # Process decomposition levels and data-product coupling
 
-Load this when you map business processes to Loxtep domains, workflows and nodes, or map semantic artifacts onto data-product artifacts.
+Load this when you map business processes to Loxtep domains, workflows and
+nodes, or map semantic artifacts onto data-product artifacts.
 
 ## Process Decomposition Levels
 

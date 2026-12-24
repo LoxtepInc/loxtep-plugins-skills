@@ -1,6 +1,8 @@
 # Map one field on an unapplied org Shape (`shape_field_term`)
 
-Load this when a published term should be proposed against one field of an org-level domain Shape before any product exists. For a product's own field meaning use `define-data-product-shape` (`submit_semantic_bindings_proposal`).
+Load this when a published term should be proposed against one field of an
+org-level domain Shape before any product exists. For a product's own field
+meaning use `define-data-product-shape` (`submit_semantic_bindings_proposal`).
 
 ## Map one field on an unapplied Shape
 
@@ -28,4 +30,3 @@ response, or list the same row with `list_semantic_proposals` and
 `proposal_type` `shape_field_term`. A schema version that is not current is
 refused. The REST body is the same on `POST /semantic-layer/semantic-proposals`.
 The organization is the caller session.
-

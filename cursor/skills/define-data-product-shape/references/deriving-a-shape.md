@@ -2,7 +2,9 @@
 
 # Deriving a shape: types, nullability, identifiers, references
 
-Load this when you decide required vs nullable, mark identifiers (`is_primary_key`, `schema.key`), declare `references_shape`, or hit `DeclaredKeyConflictError` / `AMBIGUOUS_CATALOG_FK`.
+Load this when you decide required vs nullable, mark identifiers
+(`is_primary_key`, `schema.key`), declare `references_shape`, or hit
+`DeclaredKeyConflictError` / `AMBIGUOUS_CATALOG_FK`.
 
 ## How to derive a shape
 

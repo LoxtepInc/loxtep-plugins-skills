@@ -2,7 +2,10 @@
 
 # Self-hosted install flow
 
-Load this for the full self-hosted install: `get_deployment_urls`, deploying and updating the cross-account role stack, `register_infrastructure` (including `tier_role_conflict`), `get_infrastructure`, and `create_instance` with the role.
+Load this for the full self-hosted install: `get_deployment_urls`, deploying and
+updating the cross-account role stack, `register_infrastructure` (including
+`tier_role_conflict`), `get_infrastructure`, and `create_instance` with the
+role.
 
 ## Self-hosted install flow (new operations)
 
@@ -194,8 +197,8 @@ for stage or production because this call already shows one role.
 
 ### 4. `create_instance` — pass the chosen role
 
-See the [self-hosted example](create-instance-validation.md). Pass the role
-ARN for the account this instance runs in. After the two registrations above, a
+See the [self-hosted example](create-instance-validation.md). Pass the role ARN
+for the account this instance runs in. After the two registrations above, a
 production instance sends the production ARN:
 
 ```json

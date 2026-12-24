@@ -2,7 +2,12 @@
 
 # Definition workflow: every response, refusal and recovery
 
-Load this when a definition call is refused or returns a field you do not recognize: `malformed_schema`, `schema_document_disagreement`, `unrecognized_constraint`, `primary_key_changed`, `stale_proposal`, `apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`, `ambiguous_workspace_bind`, or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
+Load this when a definition call is refused or returns a field you do not
+recognize: `malformed_schema`, `schema_document_disagreement`,
+`unrecognized_constraint`, `primary_key_changed`, `stale_proposal`,
+`apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
+`ambiguous_workspace_bind`, or `field_control_change` / `field_bindings` /
+`shape_document_repair` detail.
 
 ## Workflow
 

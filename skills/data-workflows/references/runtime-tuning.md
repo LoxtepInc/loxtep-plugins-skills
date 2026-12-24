@@ -1,6 +1,8 @@
 # Event transport, batch size, memory and deploy tuning errors
 
-Load this when you set `runtime_settings`, `batch_size` or `runtime_memory_mb`, or deploy fails with `InvalidNodeRuntimeTuningError`, `NodeRuntimeTuningUnavailableError` or `CONNECTION_FIELD_CONFLICT`.
+Load this when you set `runtime_settings`, `batch_size` or `runtime_memory_mb`,
+or deploy fails with `InvalidNodeRuntimeTuningError`,
+`NodeRuntimeTuningUnavailableError` or `CONNECTION_FIELD_CONFLICT`.
 
 ## Tune event transport, batch size, and memory
 

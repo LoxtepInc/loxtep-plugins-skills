@@ -2,7 +2,8 @@
 
 # Set / clear environment_key
 
-Load this when you set or clear an instance's `environment_key` (REST, CLI, SDK, Studio) or need the alias and default rules.
+Load this when you set or clear an instance's `environment_key` (REST, CLI, SDK,
+Studio) or need the alias and default rules.
 
 ## Set / clear environment_key
 
