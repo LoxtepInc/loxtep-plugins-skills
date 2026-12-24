@@ -150,8 +150,8 @@ shape as self-hosted after `register_infrastructure`:
 Self-hosted create needs `name`, `region`, `instance_type: "self-hosted"`,
 `plan_id: "sh_stack_fee"` and
 `connection_details.observe_api.cross_account_role_arn` (the deployment role
-`RoleArn` from **Self-hosted install** below). Do not send platform-owned
-fields (`api_url`, `stack_id`, `metadata.routing`, `observe_api.namespace`,
+`RoleArn` from **Self-hosted install** below). Do not send platform-owned fields
+(`api_url`, `stack_id`, `metadata.routing`, `observe_api.namespace`,
 `observe_api.observe_proxy_role_arn`, `code_bucket`) or plan metadata. Unknown
 keys are a **400** `Unrecognized key`, not stripped. Full self-hosted shape and
 every refused pattern:
@@ -160,8 +160,8 @@ every refused pattern:
 ### Workspaces and the selected instance
 
 Managed and self-hosted instances keep workflow code and each project's
-workspace in their own code bucket (`org-{org8}-{inst8}-{account}-code`);
-shared instances use the platform bucket. Each instance holds its own copy of a
+workspace in their own code bucket (`org-{org8}-{inst8}-{account}-code`); shared
+instances use the platform bucket. Each instance holds its own copy of a
 project's workspace.
 
 Studio has one instance selector. The selected instance is where you edit,
@@ -225,9 +225,9 @@ Detail: [references/connector-runtime.md](references/connector-runtime.md).
 
 Register a customer-deployed Lambda with LeoCron without a Studio workflow:
 `register_custom_bot`, `list_custom_bots`, `get_custom_bot`,
-`update_custom_bot`, `deregister_custom_bot`, `reconcile_custom_bots`.
-Dedicated instances only; shared instances are rejected. Flow, arguments and
-failure codes: [references/byol.md](references/byol.md).
+`update_custom_bot`, `deregister_custom_bot`, `reconcile_custom_bots`. Dedicated
+instances only; shared instances are rejected. Flow, arguments and failure
+codes: [references/byol.md](references/byol.md).
 
 <!-- BEGIN loxtep skill-scope (skill-package-v1) -->
 

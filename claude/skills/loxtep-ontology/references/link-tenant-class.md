@@ -2,7 +2,8 @@
 
 # Link a tenant class to a system-pack class
 
-Load this when the user links an organization class to a `prov-o`, `dcat` or `schema-org` pack class.
+Load this when the user links an organization class to a `prov-o`, `dcat` or
+`schema-org` pack class.
 
 ## Flow — Link a tenant class to a system-pack class
 

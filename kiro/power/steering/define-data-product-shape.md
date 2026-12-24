@@ -10,10 +10,9 @@ This skill is how a data product gets its shape (fields, types, keys, grain) and
 its field meaning (bindings to concepts and terms). Use it whenever the work is
 "define this product", whichever skill you started in:
 
-- Fields, types, required/nullable, identifiers, grain →
-  `submit_shape_proposal` → approve → `apply_definition_proposal`.
-- What each field means → `submit_semantic_bindings_proposal` → approve →
-  apply.
+- Fields, types, required/nullable, identifiers, grain → `submit_shape_proposal`
+  → approve → `apply_definition_proposal`.
+- What each field means → `submit_semantic_bindings_proposal` → approve → apply.
 
 Org-level schema tools (domain schema CRUD, schema packs) and vocabulary tools
 (terms, synonyms) maintain shared, reusable meaning. They are not a way to
@@ -21,8 +20,7 @@ define a product: applying an org schema to a product, or creating a term for
 one of its fields, skips the evidence, review and apply steps here. When a
 server response carries an `advisory` with code `SCHEMA_AS_SHAPE`, follow its
 `next_operation` back to this path. During end-to-end onboarding,
-**`onboard-customer`** routes the `define` stage here from
-`get_journey_state`.
+**`onboard-customer`** routes the `define` stage here from `get_journey_state`.
 
 Loxtep supplies evidence, tools, persistence, approvals, and application. You
 perform the inference. Do not call `infer-source` or semantic-inference.
@@ -75,9 +73,9 @@ separate.
    `after` PII, masked and redacted field lists). Revising cancels the approval;
    `revise_shape_proposal` needs `base_definition_revision` and evidence refs
    from the latest evidence revision. When the base, the evidence revision and
-   the applied version disagree, revise is refused. Start a fresh proposal
-   with `submit_shape_proposal` and `base_definition_revision` set to the
-   applied revision.
+   the applied version disagree, revise is refused. Start a fresh proposal with
+   `submit_shape_proposal` and `base_definition_revision` set to the applied
+   revision.
 6. `apply_definition_proposal`. The response includes `catalog_snapshot`;
    `schema.key` there is the storage key. Retrying an applied revision restores
    it in place and does not create another shape.
@@ -91,9 +89,9 @@ separate.
 9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
    `effective_glossary`. `identifier_present` means the applied shape marked
    `is_primary_key`; `storage_key_present` means Iceberg can use the catalog
-   snapshot. Do not submit another shape for a missing `schema.key`. Resume
-   with `list_runs` and the stored procedure context instead of repeating
-   completed steps.
+   snapshot. Do not submit another shape for a missing `schema.key`. Resume with
+   `list_runs` and the stored procedure context instead of repeating completed
+   steps.
 
 `list_definition_proposals` and `submit_semantic_bindings_proposal` take
 optional `project_id` and `instance_id`; send both or neither.
@@ -152,9 +150,9 @@ order. The primary entity `natural_key` is that same list joined with commas.
 semantic binding, or another key field does not replace this declaration.
 
 `get_definition_skill` returns this document. `get_procedure` with
-`procedure#define-data-product-semantics` returns the executable steps.
-Runs started by `start_definition_procedure_run` still carry the deprecated
-alias id `procedure#define-data-product-via-agent`.
+`procedure#define-data-product-semantics` returns the executable steps. Runs
+started by `start_definition_procedure_run` still carry the deprecated alias id
+`procedure#define-data-product-via-agent`.
 
 ## Integer field types (Iceberg)
 

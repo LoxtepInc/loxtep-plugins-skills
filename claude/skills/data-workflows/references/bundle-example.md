@@ -2,7 +2,9 @@
 
 # Compose and save a workflow bundle — full example
 
-Load this when you need a complete copy-paste `save_workflow_bundle` payload (connection, quality evaluation node, data product) or the approval-node file contract.
+Load this when you need a complete copy-paste `save_workflow_bundle` payload
+(connection, quality evaluation node, data product) or the approval-node file
+contract.
 
 ### Flow E — Compose and save a workflow JSON bundle (CRITICAL — preferred agent path)
 

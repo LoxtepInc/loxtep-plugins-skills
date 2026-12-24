@@ -31,9 +31,10 @@ Do not set a product, bot, or queue display name with `update_data_product`.
 That leaves the runtime label out of the package. Declare a queue label with
 `output_queue_display_name` or `error_queue_display_name` on the owning node (or
 `output_queue_display_name` on the data product for its upstream writer's output
-queue), then lint, push, and scoped deploy. See **`data-workflows`** (references/display-names.md, Display
-names). If that field is missing from the schema the platform is running, report
-the gap. Do not rename the queue through an API.
+queue), then lint, push, and scoped deploy. See **`data-workflows`**
+(references/display-names.md, Display names). If that field is missing from the
+schema the platform is running, report the gap. Do not rename the queue through
+an API.
 
 A correctly provisioned DP has `workflow_id`, `managed_by: "design-time"`,
 `deployed_by: "workflow-deployment"`, and per-instance runtime bindings after
@@ -152,7 +153,8 @@ author bundle → deploy → verify with `get_data_product`.**
      `loxtep_observe`.
    - Glossary terms on fields: `submit_semantic_bindings_proposal`
      (**`define-data-product-shape`**), approved and applied. `append_synonym`
-     via `loxtep_meaning` adds an alias to an org term; it does not bind a field.
+     via `loxtep_meaning` adds an alias to an org term; it does not bind a
+     field.
    - Primary entity / key: mark `is_primary_key` on the shape and apply it
      (`schema.key` and the primary entity `natural_key` follow). Older guidance
      used `update_data_product` with `entities[].is_primary + natural_key`.

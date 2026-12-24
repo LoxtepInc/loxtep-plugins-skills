@@ -2,7 +2,9 @@
 
 # update_instance: permissions, namespace, tags, VPC, upgrades
 
-Load this before `update_instance` (403 permission issues, observe namespace refusals, `aws_tags`, `connector_vpc`, upgrade mode, Botmon Lite allowlist on a self-hosted upgrade).
+Load this before `update_instance` (403 permission issues, observe namespace
+refusals, `aws_tags`, `connector_vpc`, upgrade mode, Botmon Lite allowlist on a
+self-hosted upgrade).
 
 ## update_instance
 

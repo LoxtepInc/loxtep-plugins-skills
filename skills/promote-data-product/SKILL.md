@@ -95,7 +95,6 @@ metadata:
   no metrics are attached. Readiness compares each attached active metric's
   grain to the product Shape grain (same text, ignoring letter case and
   surrounding spaces). The gate is unsatisfied in three cases:
-
   - An attached metric id has no active definition in this organization
     (deleted, inactive, or unknown). Remediation:
     `Attached metric definition(s) not found or not active: <comma-separated ids>. Remove stale attached metric ids from this product (PUT attached-metrics with the ids to keep).`
@@ -147,14 +146,14 @@ metadata:
 - Quality rules and the data contract are cleared by
   `procedure#establish-data-standards`, not here. Field descriptions and PII
   classification are read from the applied shape: clear them with a shape
-  proposal (**`define-data-product-shape`**, `procedure#define-data-product-semantics`),
-  not `enrich_schema_descriptions` (saves nothing) or `tag_pii_fields` (sets no
-  classification).
+  proposal (**`define-data-product-shape`**,
+  `procedure#define-data-product-semantics`), not `enrich_schema_descriptions`
+  (saves nothing) or `tag_pii_fields` (sets no classification).
 - Semantic completeness (Ready): readiness scores it live when the stored score
   is missing or below the threshold. With no score, read readiness again; submit
-  a bindings proposal only when a score is below the threshold. A
-  failed effective-rules lookup throws. Readiness does not substitute a 3-rule
-  or 80% gate.
+  a bindings proposal only when a score is below the threshold. A failed
+  effective-rules lookup throws. Readiness does not substitute a 3-rule or 80%
+  gate.
 - Ready gate `delivery-endpoint` (Consumption methods) is satisfied by the
   baseline data product trigger (`event_stream`). An outbound delivery workflow
   is optional and is **not** required to reach Ready.
@@ -195,12 +194,13 @@ metadata:
   `update_data_product.lineage` does **not** satisfy the gate. When readiness
   names a missing edge (source type, source id, relationship, and data product),
   redeploy that workflow or run the catalog-lineage-backfill migration. When a
-  deployment after the wiring carries the warning `Catalog lineage was not
-  recorded …` (`LINEAGE_EDGE_WRITE_FAILED`), do not redeploy: report it and let
-  a person run the backfill once the cause is fixed. A manual
-  edge is still `POST /dataproducts/lineage`. If the remediation says the wiring
-  lookup failed, the lookup did not succeed. Do not treat that as "there is no
-  wiring". Re-check with `get_promotion_readiness` + `target_tier: gold`.
+  deployment after the wiring carries the warning
+  `Catalog lineage was not recorded …` (`LINEAGE_EDGE_WRITE_FAILED`), do not
+  redeploy: report it and let a person run the backfill once the cause is fixed.
+  A manual edge is still `POST /dataproducts/lineage`. If the remediation says
+  the wiring lookup failed, the lookup did not succeed. Do not treat that as
+  "there is no wiring". Re-check with `get_promotion_readiness` +
+  `target_tier: gold`.
 
 ## References
 

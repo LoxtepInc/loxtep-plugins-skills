@@ -134,8 +134,8 @@ product exists. It stays `pending` and binds nothing. Payload and refusals:
 
 Organization-wide ontology inference (`start_ontology_inference` →
 `get_ontology_inference_run` → `list_inferred_ontology`) runs only when the user
-asks. Accepting an inferred mapping is a person gesture
-(`needs_person_review`). Steps and attribution:
+asks. Accepting an inferred mapping is a person gesture (`needs_person_review`).
+Steps and attribution:
 [references/organization-inference.md](references/organization-inference.md).
 
 ## Happy-path flow
@@ -234,8 +234,8 @@ Accepting and rejecting are person actions in Loxtep.
 Organizational knowledge for agents (`strategy`, `positioning`, `brand_voice`,
 `org_structure`, `process_doc`). Create with `create_canonical_knowledge`
 (`type`, `title`, `body`, `owner`, `classification`; omitted `lifecycle_state`
-is `draft`), read with `get_canonical_knowledge` (`id` or `content_ref`),
-update by `id`. Payloads, retrieval patterns and examples:
+is `draft`), read with `get_canonical_knowledge` (`id` or `content_ref`), update
+by `id`. Payloads, retrieval patterns and examples:
 [references/canonical-knowledge.md](references/canonical-knowledge.md).
 
 ## Pitfalls
@@ -255,8 +255,8 @@ update by `id`. Payloads, retrieval patterns and examples:
   data product.
 - **Do not bind a concept onto a DP that already has an applied shape.** Put the
   shape on the product through **`define-data-product-shape`**
-  (`submit_shape_proposal` → approve → apply); align the shape to the concept
-  in Meaning (`client.define.shapes.align`). See
+  (`submit_shape_proposal` → approve → apply); align the shape to the concept in
+  Meaning (`client.define.shapes.align`). See
   [docs/concepts/type-vs-pack-alignment.md](../../../docs/concepts/type-vs-pack-alignment.md).
 - **Org meaning** = terms (`client.meaning.thesaurus`) + reusable shapes
   (`client.define.shapes`). A **product's** shape and field meaning go through

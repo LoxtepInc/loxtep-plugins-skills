@@ -2,7 +2,11 @@
 
 # Environment bindings, runtime slots and per-instance declarations
 
-Load this when a bundle declares per-environment or per-instance bindings (connection `bindings[]`, `source_settings`, `runtime_slots[]`, `sibling_environments[]`, grant `destination_overlays[]`, `webhook_ingress_bindings[]`), when you promote stage to prod, or when deploy fails closed because an environment is undeclared.
+Load this when a bundle declares per-environment or per-instance bindings
+(connection `bindings[]`, `source_settings`, `runtime_slots[]`,
+`sibling_environments[]`, grant `destination_overlays[]`,
+`webhook_ingress_bindings[]`), when you promote stage to prod, or when deploy
+fails closed because an environment is undeclared.
 
 **Connection nodes** are slots (`key`, type, sync). Bind credentials per
 environment with `bindings[]` (prefer `environment_key`; optional `instance_id`

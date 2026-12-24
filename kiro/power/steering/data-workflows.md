@@ -82,7 +82,8 @@ guard.
 
 The repo leads; the Loxtep workspace is a copy that sync updates.
 
-1. **Author** under `workflows/{workflow_id}/` in the linked repo (layout below).
+1. **Author** under `workflows/{workflow_id}/` in the linked repo (layout
+   below).
 2. **Validate** with `save_workflow_bundle` `dry_run: true` (optional) and
    `loxtep lint --workflow <workflow_id>`. Fix every error.
 3. **Commit** and **push** to the linked branch. Ask the user before you commit
@@ -104,7 +105,8 @@ The repo leads; the Loxtep workspace is a copy that sync updates.
 
 GitHub sync events use the `workflows-github-sync-requested` queue (see
 **`loxtep-queue-tracing`**). To rename a workflow, bot, product or queue, edit
-the package files; read [references/display-names.md](references/display-names.md).
+the package files; read
+[references/display-names.md](references/display-names.md).
 
 ### First sync (linked, never synced)
 
@@ -119,10 +121,11 @@ first step. The first sync is started by hand:
    platform project; log in first) or `loxtep projects link <project_id>` for an
    existing project, then `loxtep attach --instance <instance_id>`. Commit the
    `.loxtep/project.json` it writes.
-3. Commit and push, then run the manual sync: `loxtep projects pull
-   --project-id <project_id> --instance-id <instance_id>` or Studio Pull. With a
-   registered webhook the push itself syncs. Do not use `loxtep push` as the
-   first sync; it writes the workspace directly and drifts from the repo.
+3. Commit and push, then run the manual sync:
+   `loxtep projects pull --project-id <project_id> --instance-id <instance_id>`
+   or Studio Pull. With a registered webhook the push itself syncs. Do not use
+   `loxtep push` as the first sync; it writes the workspace directly and drifts
+   from the repo.
 4. Confirm `github_last_sync_at` is set before you deploy.
 
 Do not run `loxtep projects clone` when the repo is already on disk.
@@ -131,7 +134,8 @@ Do not run `loxtep projects clone` when the repo is already on disk.
 
 Every flow starts with a project; all workflow operations need `project_id`.
 
-1. **Session:** `loxtep_session` → `get_current_user`, `get_current_organization`.
+1. **Session:** `loxtep_session` → `get_current_user`,
+   `get_current_organization`.
 2. **Project (Flow B):** `list_domains` + `list_projects`; reuse a project when
    ownership and deployment lifecycle are shared. Use another project in the
    same domain for execution isolation. Create a domain only for distinct
@@ -192,17 +196,17 @@ Data products are created by workflow design + deploy, not by
 `create_data_product`. A standalone create makes an orphan with no
 `workflow_id`, queues or `deployment_bindings`, and the server refuses it
 (`STANDALONE_DATA_PRODUCT`). After deploy, `get_data_product` shows
-`managed_by: "design-time"`, `deployed_by: "workflow-deployment"`. The
-product's shape and field meaning are defined with
-**`define-data-product-shape`** (`submit_shape_proposal`), not with org-level
-schema tools or `update_data_product`.
+`managed_by: "design-time"`, `deployed_by: "workflow-deployment"`. The product's
+shape and field meaning are defined with **`define-data-product-shape`**
+(`submit_shape_proposal`), not with org-level schema tools or
+`update_data_product`.
 
 ## After Connect
 
 - Require a passing `test_connector` and user authorization. `test_connector` is
   not ingest. `capture_samples` retrieves source rows (ask first).
-- `list_connector_entities` after Test: rest-api, file-transfer,
-  mongodb-source, postgres (`postgresql` / `postgres-source`), mysql-source.
+- `list_connector_entities` after Test: rest-api, file-transfer, mongodb-source,
+  postgres (`postgresql` / `postgres-source`), mysql-source.
 - **rest-api / file-transfer:** `apply_template` (`template_type: workflow`,
   `template_slug: connector-ingestion`) → set entities, schedule, how → save →
   deploy. Or `confirm_connector_entity_selection`. The assessor fires the
@@ -214,20 +218,20 @@ schema tools or `update_data_product`.
 - **Catalog packages with `workflow_runtime: "catalog_sync"`:** one concrete
   `sync_entity` (not `all` / `*`), then save + deploy; `run_trigger` forces a
   tick (**`connect-external-system`**).
-- Put the connector on a Trigger connection at the ingest head.
-  Private-network connections keep `network_binding` on the org connector.
+- Put the connector on a Trigger connection at the ingest head. Private-network
+  connections keep `network_binding` on the org connector.
 
 Repo-led projects still follow **Repo-led projects** for every one of these.
 
 ## Other flows
 
-| Flow | Use it for | Load |
-| ---- | ---------- | ---- |
-| C — Omnichannel product | one product fed by several sources in a project | this skill (Flow E per source) |
-| D — Delivery | outbound: `data-product-trigger` head, Target tail, `delivery_config`, grant | [references/delivery-workflows.md](references/delivery-workflows.md) |
-| F / F+ / I — Enrichment, SQL, fan-in | product-to-product, `zip_arrays`, `explode_array`, `query_trigger`, multi-supplier | [references/enrichment-and-sql-derivation.md](references/enrichment-and-sql-derivation.md) |
-| G — SDK ingestion product | write events from the user's own code | [references/deploy-and-runtime.md](references/deploy-and-runtime.md) + **`loxtep-sdk`** |
-| H — Deploy | deploy, poll, runtime mapping | below + [references/deploy-and-runtime.md](references/deploy-and-runtime.md) |
+| Flow                                 | Use it for                                                                                                  | Load                                                                                       |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| C — Omnichannel product              | one product fed by several sources in a project                                                             | this skill (Flow E per source)                                                             |
+| D — Delivery                         | outbound: `data-product-trigger` head, Target tail, `delivery_config`, grant                                | [references/delivery-workflows.md](references/delivery-workflows.md)                       |
+| F / F+ / I — Enrichment, SQL, fan-in | product-to-product, `zip_arrays`, `explode_array`, `execute_code_function`, `query_trigger`, multi-supplier | [references/enrichment-and-sql-derivation.md](references/enrichment-and-sql-derivation.md) |
+| G — SDK ingestion product            | write events from the user's own code                                                                       | [references/deploy-and-runtime.md](references/deploy-and-runtime.md) + **`loxtep-sdk`**    |
+| H — Deploy                           | deploy, poll, runtime mapping                                                                               | below + [references/deploy-and-runtime.md](references/deploy-and-runtime.md)               |
 
 Delivery essentials: `workflow_type` is `delivery` (never `consumption`). The
 head is a `data-product-trigger` connection with
@@ -238,17 +242,17 @@ deploy; grant changes need a redeploy.
 
 ### Flow J — Ingestion data product (workflow-first)
 
-| Step | Action |
-| ---- | ------ |
-| 0 | `get_project` → repo-led or hosted (checklist) |
-| 1 | `connect-external-system` → `connector_id` (+ samples if authorized) |
-| 2 | Design the output (`data-product-modeling`, design only) |
-| 3 | `get_entity_schemas` |
-| 4 | Files on disk: `workflow.json`, Trigger connection, transforms, `data-products/{id}.json`, one `quality-rules/{id}.json` when rules are effective |
-| 5 | Repo-led: dry run → lint → commit → push → sync. Hosted: dry run → persist |
-| 6 | `deploy_workflow` |
-| 7 | `get_data_product` shows `workflow_id` + `deployment_bindings`; `get_quality_score` measured after the first batch |
-| 8 | Shape and meaning: **`define-data-product-shape`** |
+| Step | Action                                                                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `get_project` → repo-led or hosted (checklist)                                                                                                    |
+| 1    | `connect-external-system` → `connector_id` (+ samples if authorized)                                                                              |
+| 2    | Design the output (`data-product-modeling`, design only)                                                                                          |
+| 3    | `get_entity_schemas`                                                                                                                              |
+| 4    | Files on disk: `workflow.json`, Trigger connection, transforms, `data-products/{id}.json`, one `quality-rules/{id}.json` when rules are effective |
+| 5    | Repo-led: dry run → lint → commit → push → sync. Hosted: dry run → persist                                                                        |
+| 6    | `deploy_workflow`                                                                                                                                 |
+| 7    | `get_data_product` shows `workflow_id` + `deployment_bindings`; `get_quality_score` measured after the first batch                                |
+| 8    | Shape and meaning: **`define-data-product-shape`**                                                                                                |
 
 ## Flow H — Deploy
 
@@ -269,9 +273,9 @@ With no instance selected, deploy and Observe are refused with
 4. `loxtep_build` → `get_runtime_mapping` for bots and queues.
 5. SDK writes only after deploy (**`loxtep-sdk`**).
 
-Promote stage → prod by redeploying to the prod instance with rebinding
-(sibling products, per-instance connection bindings), never by sharing one
-runtime: [references/environment-bindings.md](references/environment-bindings.md).
+Promote stage → prod by redeploying to the prod instance with rebinding (sibling
+products, per-instance connection bindings), never by sharing one runtime:
+[references/environment-bindings.md](references/environment-bindings.md).
 
 ## Pitfalls
 
@@ -299,13 +303,15 @@ More refusals and their exact codes:
 ## When to load a reference
 
 - Deploy fails on `batch_size`, `runtime_memory_mb`, `runtime_settings`, or
-  `CONNECTION_FIELD_CONFLICT`: [references/runtime-tuning.md](references/runtime-tuning.md).
+  `CONNECTION_FIELD_CONFLICT`:
+  [references/runtime-tuning.md](references/runtime-tuning.md).
 - A node needs fanout or partitioning, or `transition_partitions`:
   [references/execution-parallelism.md](references/execution-parallelism.md).
 - The user authorizes moving a source position or pausing a bot:
   [references/node-checkpoints.md](references/node-checkpoints.md).
 - Deploy fails closed on an undeclared environment, or you set
-  `environment_key`: [references/environment-bindings.md](references/environment-bindings.md).
+  `environment_key`:
+  [references/environment-bindings.md](references/environment-bindings.md).
 - You need the full operation table:
   [references/mcp-mapping.md](references/mcp-mapping.md).
 
@@ -359,9 +365,9 @@ design + deploy the ingestion workflow; delivery = Flow D.
 
 ## Skill attribution (required)
 
-MCP calls need a resolvable skill name. Prefer `_metadata.skill_name`;
-otherwise the server infers it from the operation map or `X-Skill-Name`.
-Unresolvable calls are denied (`MISSING_SKILL_ATTRIBUTION`).
+MCP calls need a resolvable skill name. Prefer `_metadata.skill_name`; otherwise
+the server infers it from the operation map or `X-Skill-Name`. Unresolvable
+calls are denied (`MISSING_SKILL_ATTRIBUTION`).
 
 Iceberg writes (`enable_iceberg_table`, `rebuild_iceberg_table`,
 `set_iceberg_history`, `set_iceberg_indexes`) must be attributed to this skill.

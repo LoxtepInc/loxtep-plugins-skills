@@ -1,7 +1,7 @@
 # SDK mapping (`client.meaning` / `client.define.shapes`)
 
-Load this when you call the SDK instead of MCP for terms, concepts, overrides, namespaces or org shapes.
-
+Load this when you call the SDK instead of MCP for terms, concepts, overrides,
+namespaces or org shapes.
 
 Prefer Phase D namespaces. Thesaurus CRUD + sync + enterprise overrides are on
 `client.meaning.thesaurus`. Ontology concepts/relationships are on
@@ -58,4 +58,3 @@ await client.meaning.ontology.create_relationship({
 
 Do **not** market a governed metrics/cube layer from this skill — meaning here
 is terms, shapes, ontology graph types, namespace mappings, and packs.
-

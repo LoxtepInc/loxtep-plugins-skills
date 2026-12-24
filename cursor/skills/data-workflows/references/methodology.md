@@ -2,7 +2,9 @@
 
 # Methodology, MCP call shape and flow detail
 
-Load this for the CLI vs MCP methodology table, how a facade call is shaped, Flow A/C detail and the original Flow J table. The repo-first checklist in SKILL.md always applies first.
+Load this for the CLI vs MCP methodology table, how a facade call is shaped,
+Flow A/C detail and the original Flow J table. The repo-first checklist in
+SKILL.md always applies first.
 
 ## Methodology (CRITICAL — two surfaces, one model)
 
@@ -86,7 +88,7 @@ this sequence. Do **not** call `create_data_product`.
 | Step          | Action                                         | Skill / tool                                                                                                                                                                                   |
 | ------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0             | Create or select project                       | **Flow B** — `create_project` / `list_projects`                                                                                                                                                |
-| 0b (optional) | Attach GitHub + local layout                   | SKILL.md Repo-led projects — commit → push → sync; never a persisting save                                                                                                                    |
+| 0b (optional) | Attach GitHub + local layout                   | SKILL.md Repo-led projects — commit → push → sync; never a persisting save                                                                                                                     |
 | 1             | Connect external system (if needed)            | `connect-external-system` → `connector_id` + samples                                                                                                                                           |
 | 2             | Design desired output schema + provenance      | `data-product-modeling` (design only — no MCP create)                                                                                                                                          |
 | 3             | Read entity types                              | `get_entity_schemas` (`pattern`: `ingestion` \| `enrichment` \| `delivery`)                                                                                                                    |

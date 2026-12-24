@@ -1,6 +1,7 @@
 # MCP operation map for data-workflows
 
-Load this when you need the full operation, scope and argument table for this skill.
+Load this when you need the full operation, scope and argument table for this
+skill.
 
 ## MCP mapping (operations and scope)
 

@@ -2,7 +2,9 @@
 
 # Pitfalls and error detail
 
-Load this when a save, deploy or workspace call is refused and the short pitfall list in SKILL.md does not cover it (instance selection, `ambiguous_instance`, `target_instance_missing`, write-policy keys, storage key, etc.).
+Load this when a save, deploy or workspace call is refused and the short pitfall
+list in SKILL.md does not cover it (instance selection, `ambiguous_instance`,
+`target_instance_missing`, write-policy keys, storage key, etc.).
 
 ## Pitfalls
 

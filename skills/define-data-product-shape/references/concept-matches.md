@@ -1,6 +1,7 @@
 # concept_matches (shape match and fold-in)
 
-Load this when you read `concept_matches` from `get_definition_evidence` and need how matches are ranked or why `fold_in` is unavailable.
+Load this when you read `concept_matches` from `get_definition_evidence` and
+need how matches are ranked or why `fold_in` is unavailable.
 
 ### concept_matches
 

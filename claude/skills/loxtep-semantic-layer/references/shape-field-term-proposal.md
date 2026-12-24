@@ -2,7 +2,9 @@
 
 # Map one field on an unapplied org Shape (`shape_field_term`)
 
-Load this when a published term should be proposed against one field of an org-level domain Shape before any product exists. For a product's own field meaning use `define-data-product-shape` (`submit_semantic_bindings_proposal`).
+Load this when a published term should be proposed against one field of an
+org-level domain Shape before any product exists. For a product's own field
+meaning use `define-data-product-shape` (`submit_semantic_bindings_proposal`).
 
 ## Map one field on an unapplied Shape
 

@@ -1,6 +1,7 @@
 # Deploy, runtime mapping and SDK ingestion
 
-Load this when you deploy, poll a deployment, resolve bots and queues for the SDK, or need the deploy parameter and naming details.
+Load this when you deploy, poll a deployment, resolve bots and queues for the
+SDK, or need the deploy parameter and naming details.
 
 ### Flow H — Deploy before SDK ingestion (CRITICAL for runtime)
 
