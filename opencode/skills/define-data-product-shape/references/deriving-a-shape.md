@@ -27,12 +27,19 @@ Load this when you decide required vs nullable, mark identifiers
   `nullable` is true when the property schema admits null: `type` as a string or
   array that includes `null`, an `anyOf` / `oneOf` null branch, or a `const` /
   `enum` that includes null. Required and nullable are independent: a required
-  key may hold null. Properties in `definition.properties` that are not already
-  in `fields` are appended, with a type label such as `integer|null`. The stored
-  definition object is unchanged. Shape apply and canonical-shape materialize
-  persist the same flags. Inferred source shapes use the same summary. When a
-  field row includes `nullable`, it must be a boolean or apply/accept returns
-  HTTP 400 `nullable on field <name> must be a boolean`.
+  key may hold null. An empty property schema or one that only has annotations
+  such as `description` does not say whether the value may be null. Status omits
+  `nullable` on that field, keeps a stored `type` when one is already on the
+  field row, and lists the property in `insufficient_constraints` (`field`,
+  `path`) with blocker `insufficient_constraint`. Properties in
+  `definition.properties` that are not already in `fields` are appended, with a
+  type label such as `integer|null` when the property schema names a type. The
+  stored definition object is unchanged. Shape apply and canonical-shape
+  materialize persist the same flags. Inferred source shapes use the same
+  summary. Those writers still throw when a property schema does not say whether
+  the value may be null. When a field row includes `nullable`, it must be a
+  boolean or apply/accept returns HTTP 400
+  `nullable on field <name> must be a boolean`.
 - Identifiers: mark those fields `is_primary_key` on the **data-product schema**
   path (`data_products.schema`, including REST/MCP shape `fields[]` that apply
   writes onto that snapshot). JSON Schema snapshots still drop `is_primary_key`
