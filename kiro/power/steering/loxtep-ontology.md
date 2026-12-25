@@ -68,11 +68,12 @@ When resolving meaning for a field or term:
    the threshold. Org-wide inference (`infer-organizations-ontology`) does not
    apply that field-level gate.
 
-Induction does **not** guess identifiers or relations from a `_id` column
-name. A field is an identifier when it is a declared key on the product's shape
+Induction does **not** guess identifiers or relations from a `_id` column name.
+A field is an identifier when it is a declared key on the product's shape
 (`is_primary_key` / `schema.key`, set through **`define-data-product-shape`**)
-or a Postgres / MySQL catalog PRIMARY KEY. Tiers, DEFER rules, `references_shape`
-and cardinality: [references/induction-keys.md](references/induction-keys.md).
+or a Postgres / MySQL catalog PRIMARY KEY. Tiers, DEFER rules,
+`references_shape` and cardinality:
+[references/induction-keys.md](references/induction-keys.md).
 
 ### When to create an override
 

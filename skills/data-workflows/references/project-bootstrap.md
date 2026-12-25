@@ -1,6 +1,7 @@
 # Project bootstrap and placement detail
 
-Load this when you create a project or domain, hit `ambiguous_instance` / `target_instance_missing` on `create_project`, or apply a starter template.
+Load this when you create a project or domain, hit `ambiguous_instance` /
+`target_instance_missing` on `create_project`, or apply a starter template.
 
 ### Flow B — Project bootstrap (mandatory before any flow)
 

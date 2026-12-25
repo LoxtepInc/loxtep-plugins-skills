@@ -1,6 +1,9 @@
 # Canonical knowledge: types, create, retrieve, update
 
-Load this when the user stores or reads organizational knowledge (strategy, positioning, brand voice, org structure, process docs) with `create_canonical_knowledge`, `get_canonical_knowledge`, `list_canonical_knowledge` or `update_canonical_knowledge`.
+Load this when the user stores or reads organizational knowledge (strategy,
+positioning, brand voice, org structure, process docs) with
+`create_canonical_knowledge`, `get_canonical_knowledge`,
+`list_canonical_knowledge` or `update_canonical_knowledge`.
 
 ## Canonical knowledge types
 
@@ -90,4 +93,3 @@ same `id`.
   "_metadata": { "skill_name": "loxtep-semantic-layer" }
 }
 ```
-

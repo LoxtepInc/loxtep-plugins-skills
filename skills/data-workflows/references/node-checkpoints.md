@@ -1,6 +1,7 @@
 # Node source checkpoints and bot pause
 
-Load this when the user authorizes moving a node's source position (`set_node_checkpoint`) or pausing/unpausing a bot (`save_bot`).
+Load this when the user authorizes moving a node's source position
+(`set_node_checkpoint`) or pausing/unpausing a bot (`save_bot`).
 
 ## `set_node_checkpoint`
 
@@ -22,26 +23,34 @@ send exactly `{ "id": "<bot id>", "paused": true|false }` to
 `update_custom_bot` or `loxtep bots update --paused`; they manage BYOL custom
 Lambdas only.
 
-MongoDB CDC capture requires `expected_revision` from that read, `confirm: true`
-(boolean), and `position`. Database scope takes the resume-token object.
-Collection scope takes a map with one token for every existing collection. One
-configured collection that still stores a single `resume_token` takes that token
-object. The node must already have a checkpoint on the node entry or in the
-legacy CDC item. An absent checkpoint is refused. The write keeps the
-configuration fingerprint and the existing scope. It does not query MongoDB and
-it does not clear the checkpoint. Tokens are opaque. Never fabricate a token
-from a time or a queue EID. MongoDB checks the token on the next capture
-invocation.
+System CDC capture sources (MongoDB CDC, PostgreSQL CDC, and other system CDC
+capture nodes) require `expected_revision` from that read, `confirm: true`
+(boolean), and `position`. `position` is the full replacement `sync_state` JSON
+object, not a bare resume token or a collection-to-token map. The server writes
+`sync_state: position` and sets `revision` to `prior.revision + 1`. Include
+every field you still need, such as `mongodb.config_hash` and scope keys for
+MongoDB CDC, or the LSN for PostgreSQL CDC. A field left out is dropped. The
+node must already have a checkpoint on the node entry or in the legacy CDC item.
+An absent checkpoint is refused. The save does not query the source and it does
+not clear the checkpoint. Cursors inside `sync_state` are opaque. Never
+fabricate one from a time or a queue EID. The source checks the cursor on the
+next capture invocation.
+
+Native `backfill`, `snapshot`, and `incremental` source nodes (including
+`postgres_incremental`, and a node with `backfill.enabled: true`) are read-only
+on this operation. `set_node_checkpoint` returns 409 `unsupported_source` and
+names `native-source-checkpoint:<namespace>:<connection_id>`. It does not write.
+Read those cursors with `get_node_checkpoint` (`kind: native_source`).
 
 A queue reader takes one queue at a time: `position` is
 `{ "<queue key>": "<new EID>" }`, and `expected_checkpoint` is the same key
 mapped to the current EID or `null` from `get_node_checkpoint`, plus
-`confirm: true`. The save compares that exact position. It does not create a
-MongoDB revision and it does not write a LeoSettings source item.
+`confirm: true`. The save compares that exact position. It does not create a CDC
+revision and it does not write a LeoSettings source item.
 
 See [Node source checkpoints](../../../../docs/observe/source-checkpoints.md).
 
-Example call shapes (unverified):
+Example call shapes (unverified; not sent to a live environment):
 
 ```json
 {
@@ -49,7 +58,12 @@ Example call shapes (unverified):
   "instance_id": "<deployed-instance-uuid>",
   "bot_id": "<registered-node-id>",
   "expected_revision": 1,
-  "position": { "_data": "<opaque-resume-token>" },
+  "position": {
+    "mongodb": {
+      "config_hash": "<existing-config-hash>",
+      "cdc_database": { "resume_token": { "_data": "<opaque-resume-token>" } }
+    }
+  },
   "confirm": true,
   "_metadata": { "skill_name": "data-workflows" }
 }

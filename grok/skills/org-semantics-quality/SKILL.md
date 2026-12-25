@@ -53,28 +53,29 @@ product's shape and field meaning is **`define-data-product-shape`**
    and `deprecated` to `archived`. An update that omits `fields`, `definition`,
    and `status` is rejected with `fields, definition, or status is required`.
    `update_schema` writes that exact `schema_version_id` and writes
+   `update_schema` writes that exact `schema_version_id` and writes
    `description` onto the Shape summary. Omit `metadata` to keep the stored
    version metadata. `metadata: {}` clears that object. A non-empty `metadata`
    object replaces the stored object, and keys left out are removed. `null` is
-   rejected. `get_schema`, `list_schema_versions`,
-   and `list_schemas` return that summary. `patch_schema` edits the other
-   summary fields (name, lifecycle, owner, and alignment). A description-only
-   `update_schema` leaves fields, concept bindings, and the JSON Schema
-   definition unchanged. `add_schema_version` copies field concept bindings from
-   the latest version onto the new one. A field with the same name and type
-   keeps `concept_id` and `concept_status`, and `get_schema` on that version
-   returns them. The field input has no `concept_id` or `concept_status`, and
-   leaving them out does not clear a binding. A renamed field, or a field whose
-   type changed, does not keep the previous binding. A new field has none.
-   **Meaning → Shapes** Binding and **Edit shape** write the same fields.
+   rejected. `get_schema`, `list_schema_versions`, and `list_schemas` return
+   that summary. `patch_schema` edits the other summary fields (name, lifecycle,
+   owner, and alignment). A description-only `update_schema` leaves fields,
+   concept bindings, and the JSON Schema definition unchanged.
+   `add_schema_version` copies field concept bindings from the latest version
+   onto the new one. A field with the same name and type keeps `concept_id` and
+   `concept_status`, and `get_schema` on that version returns them. The field
+   input has no `concept_id` or `concept_status`, and leaving them out does not
+   clear a binding. A renamed field, or a field whose type changed, does not
+   keep the previous binding. A new field has none. **Meaning → Shapes** Binding
+   and **Edit shape** write the same fields.
 2. **Put a shape on a data product with `define-data-product-shape`**, not by
    applying it here: `get_definition_evidence` → `submit_shape_proposal` (start
-   from this org shape) → a person approves → `apply_definition_proposal`.
-   That writes the pin and the catalog snapshot (`schema.key` from
-   `is_primary_key`). A direct `apply_schema` on a product skips evidence and
-   review; the server answers with an `advisory` (`SCHEMA_AS_SHAPE`) whose
-   `next_operation` is the proposal path. What a direct apply writes, and key
-   conflict recovery: [references/apply-schema-direct.md](references/apply-schema-direct.md).
+   from this org shape) → a person approves → `apply_definition_proposal`. That
+   writes the pin and the catalog snapshot (`schema.key` from `is_primary_key`).
+   A direct `apply_schema` on a product skips evidence and review; the server
+   answers with an `advisory` (`SCHEMA_AS_SHAPE`) whose `next_operation` is the
+   proposal path. What a direct apply writes, and key conflict recovery:
+   [references/apply-schema-direct.md](references/apply-schema-direct.md).
 3. Align the shape to a concept URI via `patch_schema` /
    `client.define.shapes.align({ aligned_to_concept_uri })`.
 4. `tag_pii_fields` with `schema_version_id` and `field_names[]` before exposure
@@ -159,8 +160,8 @@ Rules inherit live **Data Council → domain ancestors → product**.
 | Terms (define meaning)     | `client.meaning.thesaurus.*`                                           |
 | Ontology graph types       | `client.meaning.ontology.*` (`node_type` lowercase)                    |
 
-**Org meaning** = terms + reusable shapes. A product's shape and field meaning
-= **`define-data-product-shape`**. Ontology concepts are for graph types and
+**Org meaning** = terms + reusable shapes. A product's shape and field meaning =
+**`define-data-product-shape`**. Ontology concepts are for graph types and
 relationships — not the primary path for field vocabulary.
 
 ## Pitfalls
@@ -168,17 +169,15 @@ relationships — not the primary path for field vocabulary.
 - **Shape → product and shape → concept — never product → concept.**
   `create_schema` authors an org **shape**. A product adopts it through
   **`define-data-product-shape`** (`submit_shape_proposal` → apply). Align the
-  shape to a pack/org **concept** in Meaning.
-  Do **not** bind Schema.org Product (or another concept) onto the data product
-  — that is the wrong edge. See
+  shape to a pack/org **concept** in Meaning. Do **not** bind Schema.org Product
+  (or another concept) onto the data product — that is the wrong edge. See
   [docs/concepts/type-vs-pack-alignment.md](../../../docs/concepts/type-vs-pack-alignment.md).
 - **`create_schema` creates an org shape** — Meaning/Bind lists those authored
   Define schemas (`list_schemas` / `domain_schemas`); a product pins one through
-  an applied shape proposal.
-  The product row `data_products.schema` is the catalog snapshot Iceberg reads,
-  including `schema.key`. It is not a second shape registry.
-  `data_product_schemas` is gone. Pack concepts stay on Align (shape → concept).
-  SDK: `client.define.shapes.*`.
+  an applied shape proposal. The product row `data_products.schema` is the
+  catalog snapshot Iceberg reads, including `schema.key`. It is not a second
+  shape registry. `data_product_schemas` is gone. Pack concepts stay on Align
+  (shape → concept). SDK: `client.define.shapes.*`.
 - **Ontology relationships / thesaurus** for entity intelligence live under
   **`loxtep_meaning`** / graph APIs, not as a second schema store. SDK:
   `client.meaning.thesaurus` + `client.meaning.ontology`

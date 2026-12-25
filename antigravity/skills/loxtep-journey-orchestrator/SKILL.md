@@ -61,14 +61,14 @@ Name the outcome, source and destination, environment, authorized changes and
 the evidence that would satisfy the task. Reuse existing contracts, decisions
 and access; a resumed task does not need a new approval.
 
-| Task | Skill |
-| ---- | ----- |
-| Verify delivery or reconcile records | `loxtep-integration-verification` |
-| Replay, repull or repair history | `loxtep-replay-and-recovery` |
-| Stale destination, lag, processing incident | `loxtep-data-operations` |
-| Change a published shape, key or grain | `define-data-product-shape` + `discover-govern-lineage` |
-| Release definitions to an instance | `data-workflows` + `loxtep-deployments` |
-| Product bug or feedback | `report-product-issue` |
+| Task                                        | Skill                                                   |
+| ------------------------------------------- | ------------------------------------------------------- |
+| Verify delivery or reconcile records        | `loxtep-integration-verification`                       |
+| Replay, repull or repair history            | `loxtep-replay-and-recovery`                            |
+| Stale destination, lag, processing incident | `loxtep-data-operations`                                |
+| Change a published shape, key or grain      | `define-data-product-shape` + `discover-govern-lineage` |
+| Release definitions to an instance          | `data-workflows` + `loxtep-deployments`                 |
+| Product bug or feedback                     | `report-product-issue`                                  |
 
 Saved, deployed, materialized and published are separate states. Runtime stream
 consumers never wait on another node's status; each consumer owns its

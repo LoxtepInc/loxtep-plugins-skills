@@ -1,6 +1,9 @@
 # How induction finds identifiers and references
 
-Load this when induction or inference marks (or fails to mark) a field as an identifier or reference, DEFERs for a Postgres / MySQL source, or a source FK is refused (`AMBIGUOUS_CATALOG_FK`). Keys for a product are declared on its shape through `define-data-product-shape`.
+Load this when induction or inference marks (or fails to mark) a field as an
+identifier or reference, DEFERs for a Postgres / MySQL source, or a source FK is
+refused (`AMBIGUOUS_CATALOG_FK`). Keys for a product are declared on its shape
+through `define-data-product-shape`.
 
 Induction does **not** guess identifiers or relations from a `_id` column name.
 A field becomes an identifier property when it is a declared key
@@ -35,4 +38,3 @@ sample inference. Databricks, Snowflake, Redshift, BigQuery, and Athena still
 infer from samples. A column with FOREIGN KEY constraints to two tables is
 refused at Test / listing / sync (`AMBIGUOUS_CATALOG_FK`); drop or fix the
 duplicate constraint, then Test again so the cache can populate.
-

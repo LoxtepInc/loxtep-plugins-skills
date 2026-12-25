@@ -1,6 +1,8 @@
 # Read glossary terms in Vocabulary (projections, ids, 409)
 
-Load this when `list_terms` / `get_term` returns glossary projections (`scheme: custom`, `glossary_term_id`, `linked_schema_fields`), a 404 `Thesaurus term not found`, or a 409 about a shared `canonical_key`.
+Load this when `list_terms` / `get_term` returns glossary projections
+(`scheme: custom`, `glossary_term_id`, `linked_schema_fields`), a 404
+`Thesaurus term not found`, or a 409 about a shared `canonical_key`.
 
 ## Flow — Read glossary terms in Vocabulary
 
@@ -53,4 +55,3 @@ glossary term. These are fixture values from that test, not a live API response:
   "aliases": [{ "system": "glossary_synonym", "path": "CLV" }]
 }
 ```
-

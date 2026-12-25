@@ -1,6 +1,8 @@
 # Dedicated instance code bucket and workspace storage
 
-Load this when a managed or self-hosted deploy fails on the code bucket, a workspace object is missing (`NoSuchKey`, 404, `project_metadata_unavailable`), or a bucket error appears (`AccessDenied`, `NoSuchBucket`).
+Load this when a managed or self-hosted deploy fails on the code bucket, a
+workspace object is missing (`NoSuchKey`, 404, `project_metadata_unavailable`),
+or a bucket error appears (`AccessDenied`, `NoSuchBucket`).
 
 ## Dedicated instance code bucket
 
@@ -9,7 +11,8 @@ Managed and self-hosted deploys upload the workflow code bundle and each
 (`org-{org8}-{inst8}-{account}-code`) and set `entity_config.code_bucket` on the
 nodes they register. Shared instances keep workflow code and the project
 workspace on the platform bucket. Provisioning writes `code_bucket`; callers do
-not send it. See **`loxtep-instances`** ([references/workflow-code-bucket.md](../../loxtep-instances/references/workflow-code-bucket.md)).
+not send it. See **`loxtep-instances`**
+([references/workflow-code-bucket.md](../../loxtep-instances/references/workflow-code-bucket.md)).
 
 The project workspace for a managed or self-hosted instance is the objects in
 that same bucket: entity JSON, project export, GitHub pull and push, workspace

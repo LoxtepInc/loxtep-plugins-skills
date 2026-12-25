@@ -1,6 +1,8 @@
 # apply_glossary_bindings resolution and errors
 
-Load this when a person runs `apply_glossary_bindings` and it returns HTTP 422 `Unresolvable glossary target` or a 500, or you need how targets resolve. Agents get `needs_person_review` for this call.
+Load this when a person runs `apply_glossary_bindings` and it returns HTTP 422
+`Unresolvable glossary target` or a 500, or you need how targets resolve. Agents
+get `needs_person_review` for this call.
 
 `apply_glossary_bindings` uses `target_identifiers[0]` on
 `metadata.semantic_mapping.entries` where `target_kind` is `glossary_term` and
@@ -18,4 +20,3 @@ those three rolls all three back and surfaces a `WebError` (HTTP 500, kind
 `internal`) whose message is the failed step. The trust-mutation audit and the
 `glossary_bindings_completed` event run only after that transaction commits.
 `process-glossary-bindings-requested` uses the same function.
-

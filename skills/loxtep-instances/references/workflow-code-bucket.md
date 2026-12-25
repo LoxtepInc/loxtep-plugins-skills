@@ -1,6 +1,9 @@
 # Workflow code bucket and per-instance workspaces
 
-Load this when a dedicated instance deploy or workspace call fails on its code bucket (`dedicated_bucket_missing`, `target_instance_missing`, `project_metadata_unavailable`), or you need how Studio, Pull and reindex pick an instance's workspace copy.
+Load this when a dedicated instance deploy or workspace call fails on its code
+bucket (`dedicated_bucket_missing`, `target_instance_missing`,
+`project_metadata_unavailable`), or you need how Studio, Pull and reindex pick
+an instance's workspace copy.
 
 ### Workflow code bucket
 
@@ -145,8 +148,10 @@ omitted it. A stored `projects.instance_id` that is no longer live is HTTP 404
 does not use that selection: an omitted `instance_id` is one dedicated instance,
 or one active instance when none are dedicated, and several targets return HTTP
 409 `ambiguous_instance` before the workspace opens. See
-**`loxtep-deployments`** ([references/dedicated-instance-code-bucket.md](../../loxtep-deployments/references/dedicated-instance-code-bucket.md)) for the messages and
-the `code_bucket` fix (upgrade or `force_runtimes_redeploy`).
+**`loxtep-deployments`**
+([references/dedicated-instance-code-bucket.md](../../loxtep-deployments/references/dedicated-instance-code-bucket.md))
+for the messages and the `code_bucket` fix (upgrade or
+`force_runtimes_redeploy`).
 
 In Studio, a workspace open uses the selected instance's `code_bucket`. It does
 not copy the project prefix from the platform bucket. When

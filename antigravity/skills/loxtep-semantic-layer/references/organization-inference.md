@@ -2,7 +2,10 @@
 
 # Organization-wide ontology inference and review
 
-Load this when the user explicitly asks for an organization inference run (`start_ontology_inference`, `get_ontology_inference_run`, `list_inferred_ontology`, `review_inferred_ontology`, `cancel_ontology_inference_run`).
+Load this when the user explicitly asks for an organization inference run
+(`start_ontology_inference`, `get_ontology_inference_run`,
+`list_inferred_ontology`, `review_inferred_ontology`,
+`cancel_ontology_inference_run`).
 
 ## Organization inference and review
 
