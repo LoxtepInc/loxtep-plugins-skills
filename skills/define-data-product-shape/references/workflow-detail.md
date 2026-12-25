@@ -2,10 +2,10 @@
 
 Load this when a definition call is refused or returns a field you do not
 recognize: `malformed_schema`, `schema_document_disagreement`,
-`unrecognized_constraint`, `primary_key_changed`, `stale_proposal`,
-`apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
-`ambiguous_workspace_bind`, or `field_control_change` / `field_bindings` /
-`shape_document_repair` detail.
+`unrecognized_constraint`, `insufficient_constraint`, `primary_key_changed`,
+`stale_proposal`, `apply_failed`, `storage_key_conflict`,
+`glossary_bindings_not_effective`, `ambiguous_workspace_bind`, or
+`field_control_change` / `field_bindings` / `shape_document_repair` detail.
 
 ## Workflow
 
@@ -107,9 +107,11 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    that name is also in `definition.required` (the key must be present).
    `nullable` is whether the property value may be null. They are independent. A
    field already in `fields` but missing from `properties` keeps the stored
-   flags. `identifier_present` means the applied shape marked `is_primary_key`.
-   `storage_key_present` means Iceberg can use the catalog snapshot. Status also
-   returns `shape_document_repair`: `null` or
+   flags. An empty property schema or a description-only schema omits `nullable`
+   and is listed in `insufficient_constraints` with blocker
+   `insufficient_constraint`. `identifier_present` means the applied shape
+   marked `is_primary_key`. `storage_key_present` means Iceberg can use the
+   catalog snapshot. Status also returns `shape_document_repair`: `null` or
    `{ code: 'applied_shape_document_restore' | 'primary_key_changed', schema_version_id, semantic_proposal_id, tool: 'apply_definition_proposal' | null, effect }`.
    When `code` is `applied_shape_document_restore`, `tool` is
    `apply_definition_proposal`, `blockers` includes
@@ -123,15 +125,18 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    Fix the spelling on that version with
    `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`: send
    only `definition`, correct every misspelling at once, and change nothing
-   else. The version id stays. When `blockers` include `storage_key_conflict`, a
-   shape is applied: `apply_definition_proposal` or `apply_schema` with matching
-   keys. When no shape is applied, `PUT /dataproducts/{id}` with a matching
-   `schema.key` is the only fix; MCP `update_data_product` does not.
-   `catalog_refresh` rewrites a stale snapshot from an already-applied shape; it
-   does not repair `DeclaredKeyConflictError`. Do not submit another shape for a
-   missing `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`)
-   has `schema_version_id`, `semantic_proposal_id` (null when there is no
-   current decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
+   else. The version id stays. Status also returns `insufficient_constraints`
+   (`field`, `path`) when an applied property has no type, `anyOf`, `oneOf`,
+   `const`, or `enum`. That is blocker `insufficient_constraint`. When
+   `blockers` include `storage_key_conflict`, a shape is applied:
+   `apply_definition_proposal` or `apply_schema` with matching keys. When no
+   shape is applied, `PUT /dataproducts/{id}` with a matching `schema.key` is
+   the only fix; MCP `update_data_product` does not. `catalog_refresh` rewrites
+   a stale snapshot from an already-applied shape; it does not repair
+   `DeclaredKeyConflictError`. Do not submit another shape for a missing
+   `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`) has
+   `schema_version_id`, `semantic_proposal_id` (null when there is no current
+   decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
    `path_exceptions`, and `count_discrepancy`. Status fails with code
    `glossary_bindings_not_effective` when a materialized or accepted path from
    the current same-revision decision is missing from
