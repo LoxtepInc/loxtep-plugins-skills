@@ -1,6 +1,6 @@
 ---
 name: define-data-product-shape
-version: 1.1.0
+version: 1.2.0
 description:
   Use when an external agent defines a data product from evidence Loxtep
   supplies. Submit shape and semantic proposals, wait for approval, then apply.
@@ -9,7 +9,7 @@ description:
 
 # Define a data product shape
 
-Version `1.1.0`. Procedure: `procedure#define-data-product-semantics`.
+Version `1.2.0`. Procedure: `procedure#define-data-product-semantics`.
 
 ## The one path for a product's shape and field meaning
 
@@ -65,15 +65,16 @@ separate.
    [references/concept-matches.md](references/concept-matches.md)).
 4. `submit_shape_proposal` with `base_definition_revision` from the evidence
    revision. Include evidence refs, rationale, uncertainty, conflicts, and
-   unresolved decisions. Declare Shape waist fields on `proposed_definition`:
-   `grain` (what one row represents), `temporal_mode` (`current_state` | `event`
-   | `scd2` | `as_of_snapshot`; SCD2 also needs `valid_from_field` /
-   `valid_to_field`), and `reference_cardinality` on every `references_shape`
-   field (`one` | `zero_or_one` | `one_or_more` | `zero_or_more`). These are
-   suggestions at In Progress and required for Ready when the org policy blocks
-   those gates. Submit one schema document on `proposed_definition` as
-   `definition` or `targetSchema` (not both). Submitted `is_pii` is stored as
-   `pii_tagged`.
+   unresolved decisions, worded as in
+   [Write for the person who approves](#write-for-the-person-who-approves).
+   Declare Shape waist fields on `proposed_definition`: `grain` (what one row
+   represents), `temporal_mode` (`current_state` | `event` | `scd2` |
+   `as_of_snapshot`; SCD2 also needs `valid_from_field` / `valid_to_field`), and
+   `reference_cardinality` on every `references_shape` field (`one` |
+   `zero_or_one` | `one_or_more` | `zero_or_more`). These are suggestions at In
+   Progress and required for Ready when the org policy blocks those gates.
+   Submit one schema document on `proposed_definition` as `definition` or
+   `targetSchema` (not both). Submitted `is_pii` is stored as `pii_tagged`.
 5. An authorized principal calls `approve_definition_proposal` for that exact
    revision. That is a person's decision: give them the review link and stop.
    The shape approval response includes `field_control_change` (`before` /
@@ -89,7 +90,8 @@ separate.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings, and semantic bindings do not write `schema.key`.
    Map each field with its full Shape path (`patch_context.account_key`,
-   `items[].sku`), not the last segment.
+   `items[].sku`), not the last segment. Word the rationale, uncertainty and
+   gaps for the approver, as in step 4.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` (`accepted_path`, `materialized_path`) next to
    `catalog_snapshot`.
@@ -108,6 +110,31 @@ Any refusal, recovery or response field not covered above (`malformed_schema`,
 `storage_key_conflict`, `glossary_bindings_not_effective`,
 `shape_document_repair`, `unrecognized_constraints`): read
 [references/workflow-detail.md](references/workflow-detail.md).
+
+## Write for the person who approves
+
+Someone reads `rationale`, `uncertainty`, `conflicts`, `unresolved_decisions`
+and `unresolved_gaps` in their Inbox, then approves or sends the proposal back.
+They may not be technical and have a minute to decide.
+
+- `rationale`: one or two short sentences on what the product is and why this
+  fits.
+- `uncertainty`: only what they should check before saying yes, most important
+  first, usually three at most. Omit it when nothing needs checking.
+- `conflicts`: what disagrees, and which source you used.
+- `unresolved_decisions`: one question each, that they can answer.
+- `unresolved_gaps`: `{ "field_name": "...", "reason": "..." }`, with the reason
+  as one short sentence.
+- `description` on each field: what the value means to someone who uses it.
+
+Use the everyday name of a field or concept. Leave out ids, URIs, JSON, tool
+names, scores, sample counts and the steps you took. `evidence_refs` holds the
+trail. Do not hide a real doubt to keep the text short.
+
+| Instead of                                                                                            | Write                                                          |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| "Bound `amt_ref` to `urn:x:RefundAmount` (0.71) per `get_definition_evidence`; tax semantics UNKNOWN" | "Refund amount: it isn't clear whether tax is included."       |
+| "Structural similarity to canonical Order; 50 sampled rows; no declared contract"                     | "Each row is one order. This is based on a few recent orders." |
 
 ## Changing an existing published definition
 
