@@ -159,8 +159,10 @@ with the REST PUT. API, CLI, SDK and Studio detail:
 `instances:update`; changing `upgrade_mode` needs `instances:admin`. The observe
 namespace cannot be changed after creation (**400**). Before any update, read
 [references/update-instance.md](references/update-instance.md) for the current
-permission behavior, `aws_tags`, `connector_vpc` / `connector_vpcs`, upgrades
-and the Botmon Lite allowlist on a self-hosted upgrade.
+permission behavior, `aws_tags`, the Iceberg commit interval default
+(`iceberg_default_commit_interval_seconds`; REST PUT only — Hosted MCP
+`update_instance` does not expose it), `connector_vpc` / `connector_vpcs`,
+upgrades and the Botmon Lite allowlist on a self-hosted upgrade.
 
 ## Self-hosted install flow
 

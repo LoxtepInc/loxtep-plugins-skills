@@ -57,6 +57,22 @@ tag removes it from the bus, runtimes and Iceberg bucket. It stays on
 These statuses and sentences come from the handler and its tests. They were not
 captured from a live API call (unverified).
 
+**Iceberg commit interval default.** `iceberg_default_commit_interval_seconds`
+(PUT body field, not `metadata`) is the instance default for the minimum seconds
+between Iceberg commits once a data product's writer has caught up: an integer
+from 10 to 3600, or `null` to clear it to the built-in 60. A data product's
+`iceberg_config.commit_interval_seconds` overrides it. Lower makes data visible
+sooner and costs more, because each commit writes up to one data file and one
+delete file per touched partition. It is saved as
+`metadata.iceberg_default_commit_interval_seconds` and applied to the instance
+in the same transaction through botmon
+`PUT /api/settings/iceberg_writer_settings`. The writer reads it within a
+minute. No upgrade. **400** on a shared instance (its bus serves other
+organizations), on a value out of range, and on
+`metadata.iceberg_default_commit_interval_seconds`. **502** when the instance
+does not accept it; nothing is saved. These come from the handler and its tests,
+not a live call (unverified).
+
 The row update and the sends run in one database transaction. A failed send
 rolls the update back. The raw exception is logged. The client gets the sentence
 and `error.details.code`. These sentences were not captured from a live API call
