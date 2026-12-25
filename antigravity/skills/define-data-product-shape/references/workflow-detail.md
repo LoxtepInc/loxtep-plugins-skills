@@ -134,19 +134,23 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    missing `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`)
    has `schema_version_id`, `semantic_proposal_id` (null when there is no
    current decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
-   and `path_exceptions`. Status fails with code
+   `path_exceptions`, and `count_discrepancy`. Status fails with code
    `glossary_bindings_not_effective` when a materialized or accepted path from
    the current same-revision decision is missing from
-   `metadata.field_glossary_map`, or when a recovered non-empty decision's
-   `glossary_term_count` disagrees with the map. The message names the schema
-   version, missing paths, paths still in the map, and the proposal to re-apply.
-   MCP returns `success: false`, `error` set to that message, and `message` set
-   to the code. `GET /dataproducts/dataproducts/{data_product_id}` and
+   `metadata.field_glossary_map`. The message names the schema version, missing
+   paths, paths still in the map, and the proposal to re-apply. MCP returns
+   `success: false`, `error` set to that message, and `message` set to the code.
+   `GET /dataproducts/dataproducts/{data_product_id}` and
    `GET /semantic-layer/product-definition?data_product_id=` return HTTP 409
-   with `error.details.code` `glossary_bindings_not_effective`. POST has no
-   status action. Recovery: re-apply that named semantic proposal (step 8).
-   Resume with `list_runs` and the stored procedure context instead of repeating
-   completed steps.
+   with `error.details.code` `glossary_bindings_not_effective`. When those paths
+   remain in the map and stored `glossary_term_count` disagrees with the
+   distinct path count, status and catalog GET succeed.
+   `effective_glossary.count_discrepancy` names both numbers with
+   `verified: false`. Status adds blocker `glossary_term_count_mismatch`. The
+   stored count is not rewritten. POST has no status action. Recovery for a
+   missing path: re-apply that named semantic proposal (step 8). Resume with
+   `list_runs` and the stored procedure context instead of repeating completed
+   steps.
 
 `list_definition_proposals` and `submit_semantic_bindings_proposal` take
 optional `project_id` and `instance_id`. Omitting both keeps organization scope.
