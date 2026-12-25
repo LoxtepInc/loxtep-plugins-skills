@@ -25,14 +25,19 @@ environment, target, affected scope and requested outcome before mutation.
   from the position that operation actually supports. Inspect its current input
   schema; never assume it accepts arbitrary bounds. Preserve live capture's
   resume token and unrelated consumer checkpoints. `reset_backfill` clears only
-  `native-source-checkpoint:backfill:<connection_id>`. An intentional MongoDB
-  CDC resume-token change, or a queue-reader checkpoint rewind, is
-  `loxtep_observe` `set_node_checkpoint`, handed to **`data-workflows`**. Pause
-  the node (`save_bot` with `paused: true`) and wait until it is idle; unpause
-  with `save_bot` `paused: false` after the save. Pass `expected_revision` for
-  MongoDB or `expected_checkpoint` for one queue, and `confirm: true`. The node
-  stays paused. Do not invent a resume token. Read the current position with
-  `get_node_checkpoint` (**`loxtep-queue-tracing`**). See
+  `native-source-checkpoint:backfill:<connection_id>`. An intentional change to
+  a system CDC capture cursor (for example a MongoDB CDC resume token or a
+  PostgreSQL CDC LSN), or a queue-reader checkpoint rewind, is `loxtep_observe`
+  `set_node_checkpoint`, handed to **`data-workflows`**. Pause the node
+  (`save_bot` with `paused: true`) and wait until it is idle; unpause with
+  `save_bot` `paused: false` after the save. Pass `expected_revision` and the
+  replacement `sync_state` JSON object as `position` for a system CDC capture
+  source, or `expected_checkpoint` for one queue reader, and `confirm: true`.
+  The node stays paused. Do not invent a cursor. Read the current position with
+  `get_node_checkpoint` (**`loxtep-queue-tracing`**). Native `backfill`,
+  `snapshot`, and `incremental` cursors are read with that same operation
+  (`kind: native_source`). `set_node_checkpoint` refuses them with 409
+  `unsupported_source` and does not write. See
   [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
 - **Repair Iceberg:** inspect the exact product's catalog key, writer binding,
   snapshots and current job before requesting its native rebuild. A working
