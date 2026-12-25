@@ -1,6 +1,8 @@
 # Stop managing (detach) and delete an instance
 
-Load this when an instance shows `status: detached`, a call returns `INSTANCE_DETACHED`, or the user asks to stop managing or delete an instance (platform staff only).
+Load this when an instance shows `status: detached`, a call returns
+`INSTANCE_DETACHED`, or the user asks to stop managing or delete an instance
+(platform staff only).
 
 ## Stop managing an instance
 

@@ -1,6 +1,8 @@
 # Environment keys, cross-environment deploy and consumption
 
-Load this when you set or clear `environment_key`, promote stage to prod, or deploy fails closed on an environment mismatch (`environment_key_mismatch`, undeclared bindings).
+Load this when you set or clear `environment_key`, promote stage to prod, or
+deploy fails closed on an environment mismatch (`environment_key_mismatch`,
+undeclared bindings).
 
 ## Set / clear environment_key
 

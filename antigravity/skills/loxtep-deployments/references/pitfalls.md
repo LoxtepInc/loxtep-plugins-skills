@@ -2,7 +2,8 @@
 
 # Deployment pitfalls (full)
 
-Load this when a deploy is refused or behaves unexpectedly and the short list in SKILL.md does not cover it.
+Load this when a deploy is refused or behaves unexpectedly and the short list in
+SKILL.md does not cover it.
 
 ## Pitfalls
 
@@ -27,9 +28,11 @@ Load this when a deploy is refused or behaves unexpectedly and the short list in
   rename with `update_workflow`, `update_data_product`, or Observe
   event-settings. If the platform build rejects those fields or does not apply a
   declared label, stop and submit it with **`report-product-issue`**. See
-  **`data-workflows`** ([references/display-names.md](../../data-workflows/references/display-names.md)). Do not rename the queue through an API. A
-  scoped redeploy must keep declared labels, immutable bot/queue ids, bindings,
-  and checkpoints, and must not start or unpause any other workflow.
+  **`data-workflows`**
+  ([references/display-names.md](../../data-workflows/references/display-names.md)).
+  Do not rename the queue through an API. A scoped redeploy must keep declared
+  labels, immutable bot/queue ids, bindings, and checkpoints, and must not start
+  or unpause any other workflow.
 - **Deploy is required after ANY graph change** — adding or removing nodes,
   wiring edges, updating transformation configs, or changing the trigger
   schedule are all design-time operations that have no runtime effect until
@@ -111,7 +114,8 @@ Load this when a deploy is refused or behaves unexpectedly and the short list in
   resolve `connectors-private-512`. If deploy cannot find the private Lambda,
   inspect the instance runtimes stack first (**`loxtep-instances`**). Leave
   shared workers off the VPC. Memory values and the `"custom"` errors are in
-  **`data-workflows`** ([references/runtime-tuning.md](../../data-workflows/references/runtime-tuning.md)).
+  **`data-workflows`**
+  ([references/runtime-tuning.md](../../data-workflows/references/runtime-tuning.md)).
 - **Preserve networking on upgrade:** workflow `force_redeploy` re-reads org
   connector metadata (`network_binding`, `credential_parameter_store_refs`) and
   does not change subnet or security-group attachment. Instance runtimes

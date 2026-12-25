@@ -68,8 +68,8 @@ and prod” as the model. **Environment ≠ instance** — geo is same-env
 multi-instance. `environment_key` is an open string (franchise, location,
 `stage`, `prod`, `dev`, or any other lowercase slug), not a closed set.
 
-Set or clear `environment_key`, promote stage to prod, or handle an
-environment mismatch: [references/environment-key.md](references/environment-key.md).
+Set or clear `environment_key`, promote stage to prod, or handle an environment
+mismatch: [references/environment-key.md](references/environment-key.md).
 
 ## When to use
 
@@ -187,8 +187,8 @@ Exact read paths, the never-started sweep, and the conflict guard:
   workflow files, then lint → push/sync → `deploy_workflow` → read back. Do not
   rename with `update_workflow`, `update_data_product`, or Observe
   event-settings.
-- **`deploy_project` is async** — poll `list_deployments` by each
-  `workflow_id` and the same `instance_id`.
+- **`deploy_project` is async** — poll `list_deployments` by each `workflow_id`
+  and the same `instance_id`.
 
 Every other pitfall: [references/pitfalls.md](references/pitfalls.md). Managed
 and self-hosted code bucket and workspace storage errors:

@@ -2,7 +2,9 @@
 
 # Connector runtime on an instance
 
-Load this when you check whether an instance can run public or customer-VPC connectors, configure `connector_vpc` / `connector_vpcs`, or diagnose a missing `connectors-private-512` function.
+Load this when you check whether an instance can run public or customer-VPC
+connectors, configure `connector_vpc` / `connector_vpcs`, or diagnose a missing
+`connectors-private-512` function.
 
 ## Connector runtime on an instance (read-only first)
 

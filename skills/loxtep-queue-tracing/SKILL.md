@@ -402,19 +402,35 @@ Read a node's source position with `loxtep_observe` operation
 `bot_id`. The read does not migrate state and does not change it. Attribute the
 call to `loxtep-queue-tracing`.
 
-MongoDB CDC capture returns `kind: mongodb_cdc`. `location` is `node` when the
+A system CDC capture node (MongoDB CDC, PostgreSQL CDC, and other system CDC
+sources) returns `kind: native_source`. A stored document with
+`kind: mongodb_cdc` is the same checkpoint. `location` is `node` when the
 position is on `checkpoints.read[<system source>].checkpoint`, `legacy` when
 only `native-source-checkpoint:cdc:<connection_id>` remains, or `empty` when
 neither store has a checkpoint. `revision` is `0` when the checkpoint is empty.
-Resume tokens are opaque MongoDB Extended JSON (`_data`, and `_typeBits` when
-the driver stored it). Do not invent a token from a time or a queue EID.
+`checkpoint.sync_state` is the opaque connector cursor (MongoDB resume tokens, a
+PostgreSQL LSN, or another source cursor). Do not invent that cursor from a time
+or a queue EID.
+
+A native `backfill`, `snapshot`, or `incremental` source node (including
+`postgres_incremental`, and a node with `backfill.enabled: true`) returns
+`kind: native_source`. `checkpoint_id` is
+`native-source-checkpoint:<namespace>:<connection_id>`. `postgres_incremental`
+is returned as namespace `incremental`. `location` is `leosettings` when the
+LeoSettings record exists, or `empty` when it does not. `stream_position` is the
+node's `z/…` read entry, or `null`. It is not the resume key. `checkpoint` is
+`null` when empty. Otherwise `checkpoint.sync_state` is the stored cursor, with
+secret URIs redacted to `[REDACTED]`. `set_node_checkpoint` is read-only for
+these namespaces. It returns 409 `unsupported_source` and names that
+`checkpoint_id`. It does not write.
 
 A queue reader returns `kind: rstreams` and `position`, a map of each configured
 queue to its current EID, or `null` before the first read.
 
-Saving a position is `set_node_checkpoint` in **`data-workflows`**. The node
-must be paused and idle, and the save requires `confirm: true`. Pause and
-unpause with `save_bot` (`paused: true|false`). See
+Saving a CDC capture position is `set_node_checkpoint` in **`data-workflows`**.
+The node must be paused and idle, and the save requires `confirm: true`.
+`position` replaces `sync_state` wholesale. Pause and unpause with `save_bot`
+(`paused: true|false`). See
 [Node source checkpoints](../../../docs/observe/source-checkpoints.md).
 
 Example call shape (unverified):
@@ -460,10 +476,12 @@ Example call shape (unverified):
   removed, its queues won't exist in the runtime.
 - **Event retention:** Queues retain events based on the instance's retention
   policy. Very old events may be unavailable.
-- **Do not invent a MongoDB resume token.** `get_node_checkpoint` returns the
-  stored token. A queue EID, a timestamp, or a guessed `_data` string is not a
-  token. Hand an intentional change to **`data-workflows`**
-  `set_node_checkpoint`.
+- **Do not invent a source cursor.** `get_node_checkpoint` returns the stored
+  `sync_state` (MongoDB resume tokens, a PostgreSQL LSN, or another connector
+  cursor). A queue EID, a timestamp, or a guessed token is not that cursor.
+  `set_node_checkpoint` replaces `sync_state` wholesale, so keep fields such as
+  `mongodb.config_hash` and scope keys in the object you send. Hand an
+  intentional change to **`data-workflows`**.
 
 ## Skill attribution (required)
 

@@ -243,11 +243,16 @@ Reading this resource does not set the bind. Hosted MCP does not read
   `import_existing` is HTTP 400 `scm_action_unsupported` before the GitHub OAuth
   check. Bind an existing Origin repository with `github_repo_url`
   (`https://origin.cursor.com/<namespace>/<repo>`, optional `.git`, and the
-  legacy `/git/` path). `update_project` accepts `scm_provider` on its schema
-  and does not copy it onto the PUT. It does copy `github_repo_url`. That call
-  does not change the stored host. Checked against
-  `platform-backend/ai/lib/tools/projects.ts` and the project POST handler. Not
-  a live call.
+  legacy `/git/` path). `update_project` accepts `scm_provider` and
+  `auto_deploy_enabled` on its schema (`McpUpdateProjectInputSchema` spreads
+  `PutInputSchema`) and does not copy either onto the PUT. It does copy
+  `github_repo_url`. That call does not change the stored host or
+  `projects.auto_deploy_enabled`. `auto_deploy_enabled` is an optional boolean
+  on `PUT /workflows/projects/{project_id}` and a boolean on project list,
+  detail, create, and update responses. Checked against
+  `platform-backend/ai/lib/tools/projects.ts`,
+  `platform-backend/_core/src/validation/workflows-projects-put.ts`, and the
+  project POST handler. Not a live call.
 - A project in an organization with two or more live dedicated instances needs
   `instance_id` on `create_project`. Omitting it is HTTP 409
   `ambiguous_instance` and does not insert. A later workspace open that omits

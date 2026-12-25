@@ -217,28 +217,28 @@ Agents propose; people publish. Full contract:
 
 ## MCP mapping
 
-| `operation`                                       | Facade           | Scope        | Notes                                                       |
-| ------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------- |
-| `create_term`                                     | `loxtep_meaning` | organization | Canonical term + aliases                                    |
-| `sync_vocabulary`                                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                        |
-| `resolve_canonical_key`                           | `loxtep_meaning` | organization | Alias → canonical resolution                                |
-| `create_schema` / `patch_schema`                  | `loxtep_define`  | organization | Org-level reusable **shapes** only. A product's shape: `submit_shape_proposal` |
-| `create_ontology_concept`                         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                |
-| `create_ontology_relationship`                    | `loxtep_meaning` | organization | Edge between entity types                                   |
-| `get_ontology_relationships`                      | `loxtep_meaning` | organization | Query graph edges                                           |
-| `update_ontology_concept`                         | `loxtep_meaning` | organization | Modify concept definition                                   |
-| `delete_ontology_concept`                         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                     |
-| `register_namespace_mapping`                      | `loxtep_meaning` | organization | Cross-system prefix mapping                                 |
-| `list_namespace_mappings`                         | `loxtep_meaning` | organization | View registered namespaces                                  |
-| `create_enterprise_override`                      | `loxtep_meaning` | organization | Delta when pack baseline wrong                              |
-| `list_enterprise_overrides`                       | `loxtep_meaning` | organization | Audit active/proposed overrides                             |
-| `resolve_semantic_gap`                            | `loxtep_meaning` | organization | Close gap issue + create override                           |
-| `request_semantic_inference`                      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key` |
-| `get_semantic_inference`                          | `loxtep_meaning` | organization | Read the hosted inference snapshot                          |
-| `promote_semantic_inference`                      | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
-| `apply_glossary_bindings`                         | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
-| `discover_ontology_relationships`                 | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                     |
-| `accept_ontology_relationships`                   | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`             |
+| `operation`                       | Facade           | Scope        | Notes                                                                          |
+| --------------------------------- | ---------------- | ------------ | ------------------------------------------------------------------------------ |
+| `create_term`                     | `loxtep_meaning` | organization | Canonical term + aliases                                                       |
+| `sync_vocabulary`                 | `loxtep_meaning` | organization | Bulk vocabulary sync                                                           |
+| `resolve_canonical_key`           | `loxtep_meaning` | organization | Alias → canonical resolution                                                   |
+| `create_schema` / `patch_schema`  | `loxtep_define`  | organization | Org-level reusable **shapes** only. A product's shape: `submit_shape_proposal` |
+| `create_ontology_concept`         | `loxtep_meaning` | organization | Graph type node (`node_type` lowercase enum)                                   |
+| `create_ontology_relationship`    | `loxtep_meaning` | organization | Edge between entity types                                                      |
+| `get_ontology_relationships`      | `loxtep_meaning` | organization | Query graph edges                                                              |
+| `update_ontology_concept`         | `loxtep_meaning` | organization | Modify concept definition                                                      |
+| `delete_ontology_concept`         | `loxtep_meaning` | organization | Soft-delete (tombstone)                                                        |
+| `register_namespace_mapping`      | `loxtep_meaning` | organization | Cross-system prefix mapping                                                    |
+| `list_namespace_mappings`         | `loxtep_meaning` | organization | View registered namespaces                                                     |
+| `create_enterprise_override`      | `loxtep_meaning` | organization | Delta when pack baseline wrong                                                 |
+| `list_enterprise_overrides`       | `loxtep_meaning` | organization | Audit active/proposed overrides                                                |
+| `resolve_semantic_gap`            | `loxtep_meaning` | organization | Close gap issue + create override                                              |
+| `request_semantic_inference`      | `loxtep_meaning` | organization | Explicit hosted inference only. Does not write `schema.key`                    |
+| `get_semantic_inference`          | `loxtep_meaning` | organization | Read the hosted inference snapshot                                             |
+| `promote_semantic_inference`      | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
+| `apply_glossary_bindings`         | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
+| `discover_ontology_relationships` | `loxtep_meaning` | organization | Candidate edges. Optional `limit` 1–500                                        |
+| `accept_ontology_relationships`   | `loxtep_meaning` | organization | Person action. Agents get `needs_person_review`                                |
 
 Person-only `apply_glossary_bindings` resolution and its 422/500 errors:
 [references/glossary-bindings-apply.md](references/glossary-bindings-apply.md).
@@ -256,7 +256,8 @@ Terms, domain shapes, ontology, proposals and bundles: see
 ## Coupling with data-product-modeling
 
 How semantic artifacts map onto product artifacts, and the L0–L4 process
-decomposition levels: [references/process-levels-and-coupling.md](references/process-levels-and-coupling.md).
+decomposition levels:
+[references/process-levels-and-coupling.md](references/process-levels-and-coupling.md).
 
 ## Anti-Patterns
 
@@ -281,7 +282,8 @@ decomposition levels: [references/process-levels-and-coupling.md](references/pro
 - **Do not infer keys or relations from `*_id` names.** Keys are declared on the
   product's shape (`is_primary_key`) or read from Postgres / MySQL catalogs.
   Declare references with `references_shape` + `reference_cardinality` on the
-  shape. Detail: [references/keys-and-references.md](references/keys-and-references.md).
+  shape. Detail:
+  [references/keys-and-references.md](references/keys-and-references.md).
 - **Confusing with loxtep-ontology:** That Agent-Scope Skill is for MCP CRUD
   operations on ontology entities. This Agent-Scope Skill is the _methodology_
   for deciding what to create.

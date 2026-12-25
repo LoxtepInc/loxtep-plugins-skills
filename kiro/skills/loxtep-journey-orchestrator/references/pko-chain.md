@@ -28,8 +28,8 @@ promotion-gate registry, how approval steps park, or the CDLC cross-track. For
 Meaning · P5 = Use enablement · P6–P7 = Organization governance and ongoing
 Observe evidence. Inbox supplies human decisions across all phases.
 
-Shared-meaning work (vocabulary, concepts, relationships) without a product
-uses **`semantic-ontology-mapping`**, **`loxtep-semantic-layer`** and
+Shared-meaning work (vocabulary, concepts, relationships) without a product uses
+**`semantic-ontology-mapping`**, **`loxtep-semantic-layer`** and
 **`loxtep-ontology`**; it is not a P3 step.
 
 ## Promotion gates
@@ -46,9 +46,8 @@ Ready is `get_promotion_readiness` plus `promote_data_product`. Clear gates
 whose `required` is true. Unmeasured blocking quality rules do not block Ready.
 A measured score below the rule's threshold blocks. Lineage is a catalog edge: a
 deployment may record it, and a direct lineage write may record it. Deployment
-policy is a separate decision and stays independent of Ready. Medallion
-(Raw/In Progress/Ready = bronze/silver/gold) is orthogonal to lifecycle
-`status`.
+policy is a separate decision and stays independent of Ready. Medallion (Raw/In
+Progress/Ready = bronze/silver/gold) is orthogonal to lifecycle `status`.
 
 ## Approval steps
 
@@ -57,7 +56,8 @@ execution engine. Resolve via `loxtep_review` (`list_pending`, `resolve`) or
 `client.review.approvals.*` in the SDK (`@loxtep/sdk@0.9.7+`; CLI:
 `loxtep approvals`). Semantic proposals, product definition revisions, and
 semantic packages have their own typed review operations; do not route them
-through `list_pending` + `resolve`. After each approval, `record_decision_trace`.
+through `list_pending` + `resolve`. After each approval,
+`record_decision_trace`.
 
 ## CDLC cross-track
 

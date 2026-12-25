@@ -1,6 +1,7 @@
 # Display names on GitHub-backed projects
 
-Load this when the user renames a workflow, bot, product or queue on a repo-led project, or a runtime label does not match the package.
+Load this when the user renames a workflow, bot, product or queue on a repo-led
+project, or a runtime label does not match the package.
 
 ### Display names (GitHub-backed projects)
 

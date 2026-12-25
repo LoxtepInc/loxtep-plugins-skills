@@ -1,6 +1,7 @@
 # Link a tenant class to a system-pack class
 
-Load this when the user links an organization class to a `prov-o`, `dcat` or `schema-org` pack class.
+Load this when the user links an organization class to a `prov-o`, `dcat` or
+`schema-org` pack class.
 
 ## Flow — Link a tenant class to a system-pack class
 
@@ -61,4 +62,3 @@ Load this when the user links an organization class to a `prov-o`, `dcat` or `sc
 Do not create local copies of `prov:Entity`, `dcat:Dataset`, or Schema.org
 classes, and do not bulk-apply a review set from this operation. See
 `docs/concepts/external-class-assertions.md`.
-

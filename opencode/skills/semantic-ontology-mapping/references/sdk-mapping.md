@@ -2,7 +2,8 @@
 
 # SDK mapping (semantic-ontology-mapping)
 
-Load this when you call the SDK instead of MCP for terms, shapes, ontology, proposals or bundles.
+Load this when you call the SDK instead of MCP for terms, shapes, ontology,
+proposals or bundles.
 
 | Concern                           | SDK                                                                      |
 | --------------------------------- | ------------------------------------------------------------------------ |

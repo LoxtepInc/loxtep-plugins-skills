@@ -1,6 +1,8 @@
 # Deployment status polling rules (full)
 
-Load this when a deployment stays `pending` / `in_progress`, fails with `never_started_pending` or `superseded_in_batch`, returns `DEPLOYMENT_IN_PROGRESS`, or `get_deployment` says `not_found`.
+Load this when a deployment stays `pending` / `in_progress`, fails with
+`never_started_pending` or `superseded_in_batch`, returns
+`DEPLOYMENT_IN_PROGRESS`, or `get_deployment` says `not_found`.
 
 ## Deployment status polling rules
 

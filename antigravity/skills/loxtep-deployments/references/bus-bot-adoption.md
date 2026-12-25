@@ -2,7 +2,8 @@
 
 # Bots already on the instance (adoption and unmanaged bots)
 
-Load this when a deploy reports `unmanaged_bots`, fails while scanning the instance bot list, or archives/adopts bots you did not expect.
+Load this when a deploy reports `unmanaged_bots`, fails while scanning the
+instance bot list, or archives/adopts bots you did not expect.
 
 ## Bots already on the instance
 
