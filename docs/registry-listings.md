@@ -8,7 +8,7 @@ Requirement 1.4).
 
 | Registry / Marketplace | Consumes | Listing id | Status | Notes |
 | --- | --- | --- | --- | --- |
-| **Cursor / Grok user marketplace** | `.cursor-plugin/marketplace.json` → `cursor/` | `loxtep` (plugin id `53763249`, marketplace `loxtep-2429181`) | ☑ live | GitHub-imported user marketplace. **Pins the first commit SHA** — `agent plugin marketplace update` does not advance it. After every release run `scripts/refresh-cursor-marketplace.sh`. |
+| **Cursor / Grok user marketplace** | `.cursor-plugin/marketplace.json` → `cursor/` | `loxtep` (plugin id `53763249`, marketplace `loxtep-2429181`) | ☑ live | GitHub-imported user marketplace. **Cursor stays on the commit it was added at** — `plugin marketplace update` does not advance it. After every release run `scripts/refresh-cursor-marketplace.sh` (Cursor only; see README for Grok). |
 | **Cursor official Marketplace** | `cursor/.cursor-plugin/plugin.json`, `.cursor-plugin/marketplace.json` | `loxtep` | ☐ submitted | Manual review at cursor.com/marketplace/publish; GitHub releases do not auto-update this listing. |
 | **Grok Build official catalog** | remote SHA pin in `xai-org/plugin-marketplace` | `loxtep` | ☐ submitted | PR to https://github.com/xai-org/plugin-marketplace with `source.sha` = release commit. |
 | **Claude plugin directory** | `claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` | `loxtep-claude@loxtep` | ☐ submitted | Installable today via `claude plugin marketplace add`. |
@@ -32,10 +32,10 @@ plugin manifests plus the two root `marketplace.json` files and `server.json`.
    loudly — never a silent skip.
 2. **URL safety** — `node scripts/lint-config-urls.mjs` must pass (no non-prod
    host in any shipped config; Requirement 1.5).
-3. **Cursor/Grok user-marketplace refresh** — after the GitHub release exists:
-   `EXPECTED_VERSION=<semver> ./scripts/refresh-cursor-marketplace.sh`.
-   Confirm the mirror SHA matches the release commit and `plugin.json` reports
-   the new version. Do **not** rely on `agent plugin marketplace update`.
+3. **Cursor user-marketplace refresh** — after the GitHub release exists:
+   `EXPECTED_VERSION=<semver> ./scripts/refresh-cursor-marketplace.sh`. It fails
+   unless Cursor reports the latest commit and that version. Do **not** rely on
+   Cursor's `plugin marketplace update`. For Grok, see the README.
 4. **MCP registry** — `mcp-publisher publish` after authenticating the
    `io.loxtep` namespace (GitHub or DNS proof).
 5. **Smithery / PulseMCP / Glama** — submit the repo URL through each site's

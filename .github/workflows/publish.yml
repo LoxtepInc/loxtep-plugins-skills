@@ -119,20 +119,20 @@ jobs:
 
           ## Catalog refresh (required — not automatic)
 
-          Cursor/Grok user marketplaces pin the first commit SHA they see.
-          \`agent plugin marketplace update loxtep\` reports success but does
-          **not** move the pin (known Cursor bug). After this release, an
-          operator with Cursor auth MUST run:
+          **Cursor:** a user marketplace stays on the commit it was added at.
+          \`plugin marketplace update loxtep\` reports success but does **not**
+          move it. From a clone of this repo, with the Cursor CLI logged in, run:
 
           \`\`\`bash
-          agent plugin marketplace remove loxtep
-          rm -rf ~/.cursor/plugins/cache/loxtep \\
-                 ~/.cursor/plugins/marketplaces/github.com/loxtepinc/loxtep-plugins-skills
-          agent plugin marketplace add https://github.com/LoxtepInc/loxtep-plugins-skills
+          EXPECTED_VERSION=${{ steps.ver.outputs.version }} ./scripts/refresh-cursor-marketplace.sh
           \`\`\`
 
-          Then confirm the mirror SHA is this release commit (or \`$TAG\`) and
-          \`plugin.json\` reports version ${{ steps.ver.outputs.version }}.
+          **Grok:** \`grok plugin update\` skips a plugin installed at a tag. Run:
+
+          \`\`\`bash
+          grok plugin uninstall loxtep
+          grok plugin install \"LoxtepInc/loxtep-plugins-skills@$TAG#claude\"
+          \`\`\`
 
           Official Cursor Marketplace listings (if any) still need a manual
           resubmit/review at https://cursor.com/marketplace/publish.
@@ -150,7 +150,7 @@ jobs:
         if: steps.changed.outputs.bumped == 'true' && steps.release.outcome == 'success'
         run: |
           SHA=$(git rev-parse HEAD)
-          echo "::warning::GitHub release ${{ steps.ver.outputs.tag }} published at $SHA. Cursor/Grok catalog pins are NOT updated by this workflow — run the remove+add commands in the release notes or the listing will stay stale."
+          echo "::warning::GitHub release ${{ steps.ver.outputs.tag }} published at $SHA. Cursor/Grok catalog pins are NOT updated by this workflow — run the commands in the release notes or those installs will stay on the old version."
           # Soft gate: write a machine-readable marker so release tooling can
           # assert catalog refresh happened out-of-band.
           mkdir -p dist
