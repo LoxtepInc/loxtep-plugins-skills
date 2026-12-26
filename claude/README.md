@@ -53,12 +53,19 @@ You are not duct-taping integrations. You are **publishing governed data product
    claude plugin install /path/to/loxtep-plugins-skills/claude
    ```
 
-2. **Or add MCP only** — merge into `~/.claude/mcp.json` or project `.mcp.json` (tools only; no bundled skills/rules):
+2. **Or add MCP only** (tools only; no bundled skills/rules):
+
+   ```bash
+   claude mcp add --transport http --scope user loxtep https://mcp.loxtep.io/ai/mcp/stream
+   ```
+
+   To share it with a project instead, merge this into the project's `.mcp.json`. Claude Code skips a remote server that has no `type`:
 
    ```json
    {
      "mcpServers": {
        "loxtep": {
+         "type": "http",
          "url": "https://mcp.loxtep.io/ai/mcp/stream"
        }
      }

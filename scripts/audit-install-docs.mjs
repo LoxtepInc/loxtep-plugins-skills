@@ -126,7 +126,12 @@ const docFiles = [
   ...clients.map((c) => `${c}/README.md`),
 ];
 
-grepFiles(/"type":\s*"http"/, ['opencode/opencode.json', ...docFiles]);
+// OpenCode's remote type is "remote", so "http" is wrong everywhere except the
+// Claude README: Claude Code drops a remote server that has no "http" type.
+grepFiles(/"type":\s*"http"/, [
+  'opencode/opencode.json',
+  ...docFiles.filter((file) => file !== 'claude/README.md'),
+]);
 grepFiles(/\b20 skills\b|\b19 scoped\b|\b19 bundles\b/, docFiles);
 grepFiles(/create-connector/, docFiles);
 grepFiles(/Install from Git/i, ['README.md', 'cursor/README.md']);
@@ -177,6 +182,7 @@ const requiredSnippets = [
   ['README.md', '~/.agents/skills'],
   ['README.md', 'opencode mcp auth loxtep'],
   ['README.md', 'codex mcp login loxtep'],
+  ['claude/README.md', '"type": "http"'],
   ['opencode/README.md', '"type": "remote"'],
   ['kiro/README.md', 'Import power from a folder'],
   ['antigravity/README.md', '~/.gemini/skills'],
