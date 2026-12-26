@@ -8,10 +8,13 @@
  * (*.md) are intentionally NOT scanned — they may legitimately mention a dev
  * URL in a "Dev environment" note.
  *
+ * Also checks that every remote server in claude/.mcp.json sets a `type`:
+ * Claude Code drops a server that has a `url` but no `type`.
+ *
  * Usage:
  *   node scripts/lint-config-urls.mjs
  *
- * Exit 0 = pass, 1 = a shipped config references a non-prod host.
+ * Exit 0 = pass, 1 = a non-prod host or a Claude server without a remote type.
  */
 
 import fs from 'node:fs';
@@ -74,21 +77,38 @@ for (const rel of SHIPPED_CONFIGS) {
   }
 }
 
+const CLAUDE_MCP_CONFIG = 'claude/.mcp.json';
+const CLAUDE_REMOTE_TYPES = new Set(['http', 'sse', 'ws']);
+const claudeServers =
+  JSON.parse(fs.readFileSync(path.join(ROOT, CLAUDE_MCP_CONFIG), 'utf8'))
+    .mcpServers ?? {};
+const untypedServers = Object.entries(claudeServers)
+  .filter(([, server]) => server.url && !CLAUDE_REMOTE_TYPES.has(server.type))
+  .map(([name]) => name);
+
 const report = {
   checkedAt: new Date().toISOString(),
   scanned: SHIPPED_CONFIGS.filter((f) => fs.existsSync(path.join(ROOT, f))),
   allowedHosts: [...ALLOWED_HOSTS],
   findings,
-  ok: findings.length === 0,
+  untypedServers,
+  ok: findings.length === 0 && untypedServers.length === 0,
 };
 
 console.log(JSON.stringify(report, null, 2));
 
-if (!report.ok) {
+if (untypedServers.length > 0) {
+  console.error(
+    `\n✗ ${CLAUDE_MCP_CONFIG}: ${untypedServers.join(', ')} needs "type": "http". Claude Code drops remote servers without a type.`
+  );
+}
+
+if (findings.length > 0) {
   console.error(
     `\n✗ ${findings.length} non-prod URL(s) in shipped configs. Shipped configs must point at mcp.loxtep.io, not dev/staging/localhost.`
   );
-  process.exit(1);
 }
 
-console.error('✓ All shipped configs reference production hosts only.');
+if (!report.ok) process.exit(1);
+
+console.error('✓ All shipped configs reference production hosts only, and Claude servers set a type.');
