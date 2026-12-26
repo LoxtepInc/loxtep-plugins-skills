@@ -2,10 +2,10 @@
 
 Load this when a definition call is refused or returns a field you do not
 recognize: `malformed_schema`, `schema_document_disagreement`,
-`unrecognized_constraint`, `primary_key_changed`, `stale_proposal`,
-`apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
-`ambiguous_workspace_bind`, or `field_control_change` / `field_bindings` /
-`shape_document_repair` detail.
+`unrecognized_constraint`, `insufficient_constraint`, `primary_key_changed`,
+`stale_proposal`, `apply_failed`, `storage_key_conflict`,
+`glossary_bindings_not_effective`, `ambiguous_workspace_bind`, `unknown_fields`,
+or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
 
 ## Workflow
 
@@ -77,7 +77,26 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    accept ontology mappings. Semantic bindings do not write `schema.key`. Map
    each field with its full Shape path (`patch_context.account_key`,
    `items[].sku`), not the last segment. A bare name is accepted only when one
-   field has that leaf. Several matches throw and name each full path.
+   field has that leaf. Several matches throw and name each full path. Once a
+   shape is applied, `submit_semantic_bindings_proposal`,
+   `revise_semantic_bindings_proposal`, and `approve_definition_proposal` (REST
+   `POST /semantic-layer/product-definition`,
+   `PUT /semantic-layer/semantic-proposals/{id}`, and
+   `POST /semantic-layer/product-definition` with `"action": "approve"`)
+   validate mapped fields against the current applied shape with the same path
+   lookup as apply. An exact schema path wins. A bare name (no `.`) matches only
+   when one field has that leaf. A dotted path that is not a schema path does
+   not fall back to a same-leaf field. Missing fields or ambiguous bare names
+   are refused with `unknown_fields` (HTTP 409 on REST). The message names every
+   missing field
+   (`These fields are not in the applied shape: …. Remove them, or add them with submit_shape_proposal and have that applied first.`),
+   every ambiguous bare name
+   (`"<name>" matches <candidates>. Use the full path.`), and lists the
+   available fields (`Available fields: …`). Approve runs that same check and
+   refuses without recording approval, leaving the approval request `pending` so
+   it can still be sent back or revised. A refused revision leaves the current
+   revision open for review (disposition and the approval request stay
+   `pending`). With no applied shape, submissions are still accepted.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` next to `catalog_snapshot`. Each row has `accepted_path`
    (the path you sent, with a `$.` root removed) and `materialized_path` (the
@@ -107,9 +126,11 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    that name is also in `definition.required` (the key must be present).
    `nullable` is whether the property value may be null. They are independent. A
    field already in `fields` but missing from `properties` keeps the stored
-   flags. `identifier_present` means the applied shape marked `is_primary_key`.
-   `storage_key_present` means Iceberg can use the catalog snapshot. Status also
-   returns `shape_document_repair`: `null` or
+   flags. An empty property schema or a description-only schema omits `nullable`
+   and is listed in `insufficient_constraints` with blocker
+   `insufficient_constraint`. `identifier_present` means the applied shape
+   marked `is_primary_key`. `storage_key_present` means Iceberg can use the
+   catalog snapshot. Status also returns `shape_document_repair`: `null` or
    `{ code: 'applied_shape_document_restore' | 'primary_key_changed', schema_version_id, semantic_proposal_id, tool: 'apply_definition_proposal' | null, effect }`.
    When `code` is `applied_shape_document_restore`, `tool` is
    `apply_definition_proposal`, `blockers` includes
@@ -123,15 +144,18 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    Fix the spelling on that version with
    `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`: send
    only `definition`, correct every misspelling at once, and change nothing
-   else. The version id stays. When `blockers` include `storage_key_conflict`, a
-   shape is applied: `apply_definition_proposal` or `apply_schema` with matching
-   keys. When no shape is applied, `PUT /dataproducts/{id}` with a matching
-   `schema.key` is the only fix; MCP `update_data_product` does not.
-   `catalog_refresh` rewrites a stale snapshot from an already-applied shape; it
-   does not repair `DeclaredKeyConflictError`. Do not submit another shape for a
-   missing `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`)
-   has `schema_version_id`, `semantic_proposal_id` (null when there is no
-   current decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
+   else. The version id stays. Status also returns `insufficient_constraints`
+   (`field`, `path`) when an applied property has no type, `anyOf`, `oneOf`,
+   `const`, or `enum`. That is blocker `insufficient_constraint`. When
+   `blockers` include `storage_key_conflict`, a shape is applied:
+   `apply_definition_proposal` or `apply_schema` with matching keys. When no
+   shape is applied, `PUT /dataproducts/{id}` with a matching `schema.key` is
+   the only fix; MCP `update_data_product` does not. `catalog_refresh` rewrites
+   a stale snapshot from an already-applied shape; it does not repair
+   `DeclaredKeyConflictError`. Do not submit another shape for a missing
+   `schema.key`. `effective_glossary` (`EffectiveGlossaryDisclosure`) has
+   `schema_version_id`, `semantic_proposal_id` (null when there is no current
+   decision), `effective_paths`, `accepted_paths`, `superseded_paths`,
    `path_exceptions`, and `count_discrepancy`. Status fails with code
    `glossary_bindings_not_effective` when a materialized or accepted path from
    the current same-revision decision is missing from
