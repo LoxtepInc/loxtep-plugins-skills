@@ -11,12 +11,13 @@ need how matches are ranked or why `fold_in` is unavailable.
 include `concept_matches`. Status and proposal submit do not. REST
 `GET /semantic-layer/product-definition` does not.
 
-**Shape match (`fields`).** Unbound fields from the applied Shape, else the
-latest source schema. Ranked against other products' `field_glossary_map` by
-name (full path score 1, last segment 0.7; `Customer_Email` equals
-`customerEmail`) and type (disagreement halves the score). Support: one product
-0.6, two 0.8, three or more 1. Up to five concepts per field. Bound fields and
-fields with no match are omitted. `provenance` is `prior_field_bindings`.
+**Shape match (`fields`).** Unbound leaves from the applied Shape, else the
+latest source schema. A declared container path is not listed. Ranked against
+other products' `field_glossary_map` by name (full path score 1, last segment
+0.7; `Customer_Email` equals `customerEmail`) and type (disagreement halves the
+score). Support: one product 0.6, two 0.8, three or more 1. Up to five concepts
+per field. Bound fields and fields with no match are omitted. `provenance` is
+`prior_field_bindings`.
 
 **Fold-in (`fold_in`).** `provenance` is `structural_fold_in`. Unbound field
 leaves are resolved to glossary/thesaurus nodes, then
