@@ -101,7 +101,8 @@ optional `project_id` and `instance_id`; send both or neither.
 Any refusal, recovery or response field not covered above (`malformed_schema`,
 `schema_document_disagreement`, `primary_key_changed`, `stale_proposal`,
 `storage_key_conflict`, `glossary_bindings_not_effective`,
-`shape_document_repair`, `unrecognized_constraints`): read
+`shape_document_repair`, `unrecognized_constraints`, `insufficient_constraints`,
+`unknown_fields`): read
 [references/workflow-detail.md](references/workflow-detail.md).
 
 ## Write for the person who approves

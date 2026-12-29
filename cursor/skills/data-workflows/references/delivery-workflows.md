@@ -74,10 +74,13 @@ loxtep deploy
      The field is stripped from SQL and is not allowed in `primary_key`. It
      requires `write_mode` upsert, a `primary_key`, and no `column_mapping` /
      `conflict_update` / `stale_guard_column` / `update_columns` (throws at
-     delivery; save only checks a nonempty string). Tombstones delete;
-     `update`/`replace` update then insert missing keys; other live rows insert
-     and refresh changed conflicts; a `delete` that still carries a live
-     document is written.
+     delivery; save only checks a nonempty string). Tombstones delete.
+     `update`/`replace` skip matching rows whose supplied non-key columns are
+     unchanged (no update and no insert, so destination row triggers do not
+     fire), update changed matching rows, and insert only missing keys. A
+     key-only `update`/`replace` does not write existing rows and inserts only
+     missing keys. Other live rows insert and refresh changed conflicts. A
+     `delete` that still carries a live document is written.
    - **`mongodb-destination`** (alias `mongodb_destination`) is an outbound
      Target: `connector_type: "mongodb-destination"`,
      `connector_mode: "outbound"`. It runs in the customer VPC on
