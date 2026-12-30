@@ -279,9 +279,12 @@ With no instance selected, deploy and Observe are refused with
 2. `loxtep_build` → `deploy_workflow` (`project_id`, `workflow_id`,
    `instance_id`) for one workflow; `deploy_project` for a first deploy or
    several changed workflows (it snapshots the project).
-3. `loxtep_observe` → `get_deployment` until `deployed` or `failed`. Follow
-   **`loxtep-deployments`** polling rules. `deploy_project` is async; poll
-   `list_deployments` by each `workflow_id` and the same `instance_id`.
+3. For a `deploy_workflow` id, `loxtep_observe` → `get_deployment` until
+   `deployed` or `failed`. Follow **`loxtep-deployments`** polling rules.
+   `deploy_project` returns a project run id, not a `deployments` row. MCP
+   `get_deployment` does not resolve that id. Poll it with REST GET or CLI
+   `loxtep deployments get`, and poll `list_deployments` by each `workflow_id`
+   and the same `instance_id` once workflows are submitted.
 4. `loxtep_build` → `get_runtime_mapping` for bots and queues.
 5. SDK writes only after deploy (**`loxtep-sdk`**).
 

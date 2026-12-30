@@ -122,12 +122,20 @@ list in SKILL.md does not cover it (instance selection, `ambiguous_instance`,
 - **Cross-workflow enrichment deploy order** — deploy the producing ingestion
   workflow and verify source DP `deployment_bindings` before deploying
   enrichment.
-- **`deploy_project` is async** — returns `{ "status": "requested" }` with no
-  single `deployments` table row; poll `list_deployments` filtered by each
-  `workflow_id` **and** the same `instance_id` you deployed to. Omitting
-  `instance_id` still returns rows across all instances — never treat the newest
-  `status=deployed` row as live for this project (see **`loxtep-deployments`**,
-  #5090).
+- **`deploy_project` is async.** REST `POST /workflows/projects/{id}/deploy`
+  returns `run_id` and `deployment_id` (the same run id), `status` `requested`,
+  or `status` `in_progress` with `joined: true` when it joins a running run.
+  There is no `deployments` row for that id. Poll the run id with REST
+  `GET /workflows/deployments/{deployment_id}` or CLI `loxtep deployments get`.
+  That read applies the unsubmitted stall check in **`loxtep-deployments`**. MCP
+  `deploy_project` returns `deployment_id`, `status`, and `message` from that
+  body and does not return `run_id` or `joined`. MCP `get_deployment` reads the
+  `deployments` table only and does not resolve the run id. After workflows are
+  submitted, poll `list_deployments` filtered by each `workflow_id` **and** the
+  same `instance_id` you deployed to. Omitting `instance_id` still returns rows
+  across all instances — never treat the newest `status=deployed` row as live
+  for this project (see **`loxtep-deployments`**, #5090). From the handlers, not
+  a live call. Unverified.
 - **Credentials on workflow graph nodes** — runtime reads
   `credential_parameter_store_refs` (and file-transfer transport/fileSpecs) from
   connection `entity_config`. For **file-transfer / sftp / ftp / ftps**, deploy
