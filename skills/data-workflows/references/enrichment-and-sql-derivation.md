@@ -178,8 +178,28 @@ Deploy registers the instance producer; rows land on the first-hop / sink queue
 and follow the normal rstreams → transform-to-iceberg path. Pin every current
 product the SELECT reads: `data_product_id` plus optional
 `input_data_product_ids` (unique UUIDs; must not include `data_product_id`).
-Scheduled materialize and `run_query_trigger` withdraw sink keys the SELECT no
-longer returns. Preview does not write.
+Preview does not write.
+
+**Mode (`query_trigger.mode`, default `snapshot`):**
+
+- `snapshot`: the SELECT returns the full result. Rows upsert by `lx__id` and
+  sink keys the SELECT no longer returns are withdrawn.
+- `incremental`: the SELECT returns only changed rows. It must use both
+  `{{from}}` and `{{to}}`, unquoted, and needs
+  `incremental: { start_at, max_window?, overlap? }`. Rows upsert; nothing is
+  withdrawn. Each run reads one window, and `overlap` defaults to `1 hour`.
+  Change `start_at` and redeploy to reload. Rows deleted at the source stay.
+- `stream`: every row is its own event with `lx__run_id` and `lx__run_at`.
+  Nothing is compared or withdrawn, and the sink needs no Iceberg table. A
+  retried run can repeat events.
+
+Never put a changed-rows-only SELECT in `snapshot` mode: every row it leaves out
+is withdrawn from the sink.
+
+`save_workflow_bundle`, entity saves and Studio refuse a mode that does not fit
+its query or settings. To try a mode before saving it, pass `mode` (and
+`incremental` for that mode) to `preview_query_trigger`; the saved workflow does
+not change. In Studio, open the flow and select its SQL query card.
 
 **Unique identifier (refuse the call):** `preview_query_trigger` and
 `run_query_trigger` concatenate the source values named by `primary_key` with
@@ -236,18 +256,20 @@ or coerce an empty date to `1970-01-01` / unix 0.
    triggered. Other non-completed statuses (failed timeout, DuckDB
    `memory limit exceeded` as `query_error`, cancelled) return
    `SQL preview failed` / `Query trigger inspect failed` with the warehouse
-   `error` string as `message`. Preview does not write. Scheduled materialize
-   and `run_query_trigger` add or update rows by `lx__id` and withdraw sink keys
-   the SELECT no longer returns (`deleted: true`). An empty SELECT withdraws
-   every sink key. Withdrawal is refused after skipped rows
+   `error` string as `message`. Preview does not write. For `incremental` it
+   reads a recent `sample_window`. In `snapshot` mode, scheduled materialize and
+   `run_query_trigger` add or update rows by `lx__id` and withdraw sink keys the
+   SELECT no longer returns (`deleted: true`). An empty SELECT withdraws every
+   sink key. Withdrawal is refused after skipped rows
    (`refusing to withdraw sink keys after an incomplete identity set`). The run
-   does not wipe Iceberg and does not reload the sink queue. If the sink is not
-   a queryable table in the baked catalog:
+   does not wipe Iceberg and does not reload the sink queue. A sink table that
+   does not exist yet (first run) has nothing to withdraw. If the sink is not a
+   queryable table in the baked catalog:
    `sql_materialize sink <id> is not a queryable table in the baked warehouse catalog; redeploy the workflow`
    or
    `sql_materialize withdrawal for sink <id> requires warehouse_tables baked at deploy`.
-6. Verify with **`execute_query`** on the sink data product. Keys the SELECT no
-   longer returns are withdrawn, not left in place.
+6. Verify with **`execute_query`** on the sink data product. In `snapshot` mode,
+   keys the SELECT no longer returns are withdrawn, not left in place.
 
 Glossary: **Projection** (entity Store) ≠ **SQL derivation** (`query_trigger`) ≠
 **per-event transform** (`filter` / `map` / …).
