@@ -42,14 +42,16 @@ product's shape and field meaning is **`define-data-product-shape`**
    `active` can become `deprecated`; `deprecated` can become `archived`. A
    discarded version cannot be restored or changed to another status. `active`,
    `deprecated`, and `archived` cannot become `discarded`. A new version cannot
-   start `discarded` (`A new version can't start discarded.`). Discarded drafts
-   stay in the database for audit, unlike deleting. `archived` applies to
-   published versions that were retired. Other drafts and the published version
-   stay as they are. On HTTP PUT, sending the same status does not write; the
-   existing version is returned. On MCP `update_schema`, sending `discarded`
-   when the version is already discarded still requires `expected_updated_at`,
-   still refuses if a product or contract names that version, and still records
-   who updated it and when. `update_schema` accepts `status` `discarded` with
+   start `discarded` (`A new version can't start discarded.`). The discarded
+   draft leaves pending review. Discarded drafts stay in the database for audit,
+   unlike deleting. `updated_by` and `updated_at` record who discarded it and
+   when. `archived` applies to published versions that were retired. Other
+   drafts and the published version stay as they are. On HTTP PUT, sending the
+   same status does not write; the existing version is returned. On MCP
+   `update_schema`, sending `discarded` when the version is already discarded
+   still requires `expected_updated_at`, still refuses if a product or contract
+   in any environment names that version, and still writes `updated_by` and
+   `updated_at`. `update_schema` accepts `status` `discarded` with
    `expected_updated_at` set to that version's current `updated_at`. Without it:
    `Validation failed: expected_updated_at: expected_updated_at is required when status is discarded`.
    Not a draft: `A <status> version can't become discarded.` Stale
