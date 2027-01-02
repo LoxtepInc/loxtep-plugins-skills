@@ -95,14 +95,16 @@ SKILL.md does not cover it.
   `deployments get`, MCP `get_deployment`, MCP `list_deployments`, and
   `get_runtime_mapping` (latest deployment row only) can store `failed` with
   `failure_reason` `never_started_pending`. The deployment bot can store
-  `superseded_in_batch` (polling rules above). A LeoCron bot
-  (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
-  rows without a poll. Poll paths still apply the same check on read. Poll
-  `get_deployment` for async deploy completion. `list_deployments` filters on
-  `deployed` for the deployed set. `status` is applied after the never-started
-  check. `status=pending` and `status=in_progress` lists and their totals omit
-  rows this read stored as `failed`. `status=failed` includes them. See the
-  polling rules for which filters are in scope on each path.
+  `superseded_in_batch` (polling rules above). A project deploy run id is not
+  one of those rows. REST GET-by-id and CLI `deployments get` apply the
+  unsubmitted stall check to it. MCP `get_deployment` does not resolve it. A
+  LeoCron bot (`sweep-never-started-deployments`, every 5 minutes) also marks
+  those stale rows without a poll. Poll paths still apply the same check on
+  read. Poll `get_deployment` for async deploy completion. `list_deployments`
+  filters on `deployed` for the deployed set. `status` is applied after the
+  never-started check. `status=pending` and `status=in_progress` lists and their
+  totals omit rows this read stored as `failed`. `status=failed` includes them.
+  See the polling rules for which filters are in scope on each path.
 - **Customer-VPC connections** (`network_binding: customer_vpc` / `private`,
   `require_private_network: true`, or `mongodb-source` / `mongodb` /
   `mongodb-destination` (`mongodb_destination`)) register on

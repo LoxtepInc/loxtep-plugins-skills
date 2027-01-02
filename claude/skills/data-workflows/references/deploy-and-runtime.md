@@ -21,14 +21,15 @@ Pass the instance you are deploying to as `instance_id`. See
 
 **Deploy via MCP (`loxtep_build` facade):**
 
-| Step | Action                           | Tool               | `operation`           | Key args                                                     |
-| ---- | -------------------------------- | ------------------ | --------------------- | ------------------------------------------------------------ |
-| 1    | Ensure instance exists           | `loxtep_workspace` | `list_instances`      | —                                                            |
-| 2a   | Deploy full project              | `loxtep_build`     | `deploy_project`      | `project_id`, `instance_id`                                  |
-| 2b   | Deploy single workflow           | `loxtep_build`     | `deploy_workflow`     | `project_id`, `workflow_id`, `instance_id`                   |
-| 3    | Poll status                      | `loxtep_observe`   | `get_deployment`      | `deployment_id` (from step 2)                                |
-| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`                                  |
-| 5    | Archive (decommission) when done | `loxtep_build`     | `archive_workflow`    | `project_id`, `workflow_id`, optional `instance_id`, `force` |
+| Step | Action                           | Tool               | `operation`           | Key args                                                                                                                                                                    |
+| ---- | -------------------------------- | ------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Ensure instance exists           | `loxtep_workspace` | `list_instances`      | —                                                                                                                                                                           |
+| 2a   | Deploy full project              | `loxtep_build`     | `deploy_project`      | `project_id`, `instance_id`                                                                                                                                                 |
+| 2b   | Deploy single workflow           | `loxtep_build`     | `deploy_workflow`     | `project_id`, `workflow_id`, `instance_id`                                                                                                                                  |
+| 3a   | Poll a workflow deployment       | `loxtep_observe`   | `get_deployment`      | `deployment_id` from `deploy_workflow`                                                                                                                                      |
+| 3b   | Poll a project run id            | REST or CLI        | —                     | `deployment_id` from `deploy_project` only when it is a run id. MCP `get_deployment` resolves an existing `deployments` row returned by `deploy_project`, but not a run id. |
+| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`                                                                                                                                                 |
+| 5    | Archive (decommission) when done | `loxtep_build`     | `archive_workflow`    | `project_id`, `workflow_id`, optional `instance_id`, `force`                                                                                                                |
 
 **Choosing `deploy_project` vs `deploy_workflow`:**
 
@@ -127,36 +128,65 @@ and queue to target:
 **Recommended agent sequence for SDK ingestion:**
 
 1. Complete Flows B/C/E (project + workflow + graph with connection + data
-   product). If the product has effective quality rules, include its one
-   `quality-rules/{id}.json` evaluation node before saving.
+   product). Deploy adds one quality evaluation node when the product has
+   effective rules and none is declared. Include `quality-rules/{id}.json`
+   before saving only to choose that node, or when a deploy warning names the
+   file.
 2. Ensure user has an instance (`loxtep_workspace` → `list_instances`)
 3. Deploy:
    - **Quick iteration:** `loxtep_build` → `deploy_workflow` with `project_id` +
      `workflow_id` + `instance_id`
    - **Production release:** `loxtep_build` → `deploy_project` with
      `project_id` + `instance_id`
-4. Poll `get_deployment` until status is `deployed` or `failed`. Follow
-   **`loxtep-deployments`**, Deployment status polling rules, including
-   `never_started_pending` and `superseded_in_batch`. MCP `get_deployment` and
-   `list_deployments` apply the 15-minute never-started check on that read and
-   return the failed row. `list_deployments` checks every `pending` or
-   `in_progress` row in the caller's organization plus any `project_id`,
-   `workflow_id`, `instance_id`, and `orphaned` filters, persists the flips,
-   then applies `status`, the total, and pagination. A `status=pending` or
-   `status=in_progress` list omits rows this read stored as `failed`. A
-   `status=failed` list includes them. `get_runtime_mapping` applies the check
-   to the latest deployment row only, then reports the deploy as failed. A
-   LeoCron bot (`sweep-never-started-deployments`, every 5 minutes) also marks
-   those stale rows without a poll. Poll paths still apply the same check on
-   read. REST `POST /workflows/deployments` (and MCP `deploy_workflow` when
-   `expected_workspace_revision` is set) also applies that never-started check
-   to conflicting `pending` or `in_progress` rows for this workflow on the
+4. Poll `get_deployment` until status is `deployed` or `failed` when the id is a
+   `deploy_workflow` row. Check the message returned by MCP `deploy_project` to
+   tell which kind of id it returned. If `force_redeploy` is false (the default)
+   and any non-deleted `deployments` row for that project and instance is
+   `pending` or `in_progress`, MCP `deploy_project` returns one such row's
+   `deployment_id` and `status` with the message
+   `A deployment is already in progress. Use force_redeploy: true to override, or poll this deployment_id for status.`
+   It does not call the REST deploy endpoint and requests no new deployment.
+   Poll that existing row with MCP `get_deployment`, REST
+   `GET /workflows/deployments/{deployment_id}`, or CLI
+   `loxtep deployments get`, under the `never_started_pending` rules.
+
+   Otherwise MCP `deploy_project` calls REST
+   `POST /workflows/projects/{id}/deploy`. This includes every call with
+   `force_redeploy: true`. That REST endpoint always returns a `project_deploy`
+   run id, never a `deployments` row id: it returns the id of an active run for
+   the project and instance (an `in_progress` run requested less than 6 hours
+   ago: `status` `in_progress`, `joined: true`, and it requests a follow-up run)
+   or starts a new run (`status` `requested`). It does not do the MCP check for
+   an existing `deployments` row. REST returns the run id as both `run_id` and
+   `deployment_id`; MCP `deploy_project` returns it as `deployment_id` and does
+   not return `run_id` or `joined`. MCP `get_deployment` does not resolve a
+   project deploy run id and returns `Deployment not found`. Poll that id with
+   REST `GET /workflows/deployments/{deployment_id}` or CLI
+   `loxtep deployments get` (unsubmitted stall rule in
+   **`loxtep-deployments`**). From the handlers, not a live call. Unverified.
+
+   Follow **`loxtep-deployments`**, Deployment status polling rules, including
+   `never_started_pending` and `superseded_in_batch` for `deployments` rows. MCP
+   `get_deployment` and `list_deployments` apply the 15-minute never-started
+   check on that read and return the failed row. `list_deployments` checks every
+   `pending` or `in_progress` row in the caller's organization plus any
+   `project_id`, `workflow_id`, `instance_id`, and `orphaned` filters, persists
+   the flips, then applies `status`, the total, and pagination. A
+   `status=pending` or `status=in_progress` list omits rows this read stored as
+   `failed`. A `status=failed` list includes them. `get_runtime_mapping` applies
+   the check to the latest deployment row only, then reports the deploy as
+   failed. A LeoCron bot (`sweep-never-started-deployments`, every 5 minutes)
+   also marks those stale rows without a poll. Poll paths still apply the same
+   check on read. REST `POST /workflows/deployments` (and MCP `deploy_workflow`
+   when `expected_workspace_revision` is set) also applies that never-started
+   check to conflicting `pending` or `in_progress` rows for this workflow on the
    target instance, then accepts the new deploy. A live row in that scope
    returns error code `DEPLOYMENT_IN_PROGRESS` with the blocking
    `deployment_id`. MCP `deploy_workflow` with `force_redeploy` false and no
    `expected_workspace_revision` returns the existing row as already in progress
    and does not fail stale never-started rows. A pending or in_progress
    deployment of the same workflow on another instance does not block.
+
 5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
    returns the deployed bot ID and queue names
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
@@ -178,9 +208,10 @@ runtime bindings; then the SDK resolves everything from the data product
 **name**.
 
 1. **Read schemas** — `get_entity_schemas` with `pattern: "ingestion"`.
-2. **Compose bundle** — SDK connection + data product in `files` (Flow E), plus
-   one `quality-rules/{id}.json` evaluation node when the product has effective
-   quality rules.
+2. **Compose bundle** — SDK connection + data product in `files` (Flow E).
+   Deploy adds one `quality-rules` evaluation node when the product has
+   effective quality rules and none is declared. Add the file yourself only to
+   choose that node, or when deploy warns it could not.
 3. **`save_workflow_bundle`** — dry run then persist.
 4. **Deploy** — `deploy_workflow` (Flow H).
 5. **Write / read via SDK** (see **`loxtep-sdk`**) — resolve by data product

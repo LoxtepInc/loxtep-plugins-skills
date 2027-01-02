@@ -8,9 +8,12 @@ Load this when a deployment stays `pending` / `in_progress`, fails with
 
 ## Deployment status polling rules
 
-- Only `get_deployment` the `deployment_id` returned by **this turn's**
-  `deploy_workflow` or `deploy_project`. Never probe guessed, historical, or
-  listed ids that this turn did not just return.
+- Only poll the `deployment_id` returned by **this turn's** `deploy_workflow` or
+  `deploy_project`. Never probe guessed, historical, or listed ids that this
+  turn did not just return. `get_deployment` resolves a `deploy_workflow` id. It
+  resolves a `deploy_project` id only when that response is an existing
+  `deployments` row (the pre-check below). It does not resolve a project deploy
+  run id; poll that id with REST GET or CLI `loxtep deployments get`.
 - Parallel `get_deployment` of multiple ids in one turn is forbidden unless
   **each** id was returned by a deploy call in that same turn.
 - After a deploy in this turn, check that id once with `get_deployment` (or a
@@ -82,6 +85,55 @@ Load this when a deployment stays `pending` / `in_progress`, fails with
   `force_redeploy` skips the conflict guard. `deploy_project`
   (`POST /workflows/projects/{id}/deploy`) does not use this guard. If that
   queued event is processed later, the processor may still overwrite the row.
+- A project deploy run id is not a `deployments` row, so the never-started check
+  above does not apply to it. REST
+  `POST /workflows/projects/{project_id}/deploy` returns `run_id` and
+  `deployment_id` set to the same run id, plus `project_id`. A new run has
+  `status` `requested` and `message` `Project deployment requested`. Joining a
+  run that is already `in_progress` returns `status` `in_progress`,
+  `joined: true`, and `message`
+  `This project is already deploying. Your latest changes will deploy as soon as it finishes.`
+  Those strings are from the handler. Not a live call.
+
+  REST `GET /workflows/deployments/{deployment_id}` and CLI
+  `loxtep deployments get <run_id>` look up a `deployments` row first. When none
+  matches, they read the `project_deploy` async run. If that run is still
+  `in_progress`, `result.workflows_submitted` is missing, not an array, or
+  empty, and `requested_at` (else `created_at`) is at least 15 minutes old, the
+  read stores the run `failed`, sets `completed_at`, and sets `error_message`
+  to:
+
+  ```text
+  Compilation and workflow submission did not start for this deployment. Submit the project deployment one more time. Another submission while this one is still in progress waits on it instead of starting a new deployment.
+  ```
+
+  The HTTP body is `{ success: true, data: ... }`. `data.status` is `failed`.
+  `data.error` is that message. `data.kind` is `project_deploy`.
+  `data.deployment_id` and `data.run_id` are the id. `data.completed_at` is set.
+  A run that already lists submitted workflow ids is left `in_progress`. When
+  `requested_at` and `created_at` cannot be read, the run is left as it is. The
+  check runs on this GET only. `GET /workflows/deployments` (list) and MCP
+  `list_deployments` do not call it. No sweeper calls it. From the handler and
+  `project-deploy-run-progress` unit tests. Not run live. Unverified.
+
+  MCP `deploy_project` (`DeployProjectTool` in
+  `platform-backend/ai/lib/tools/deployments.ts`) calls that POST when the
+  platform API is reachable and returns `deployment_id`, `status`, and `message`
+  from the POST `data` object. It does not return `run_id` or `joined`.
+  `deployment_id` is still the run id, and `status` is `requested` or
+  `in_progress`. MCP `get_deployment` (`GetDeploymentTool` in the same file)
+  reads only the `deployments` table. A project run id comes back
+  `Deployment not found: <id>`. That tool does not apply this stall check. It
+  still applies the never-started check when the id is a `deployments` row.
+  After workflows are submitted, poll `list_deployments` with each `workflow_id`
+  and the same `instance_id` for those rows.
+
+  Before the POST, when `force_redeploy` is false and a `deployments` row for
+  that project and instance is `pending` or `in_progress`, MCP `deploy_project`
+  returns that row's `deployment_id` and `status` and does not call the POST.
+  That id is a workflow deployment row. Poll it with `get_deployment` under the
+  never-started rules, not under this stall rule.
+
 - When the deployment bot gets several requests for the same workflow and
   instance in one batch, it keeps the newest and marks each older minted row
   `failed`. `failure_reason` is `superseded_in_batch`.
@@ -90,14 +142,14 @@ Load this when a deployment stays `pending` / `in_progress`, fails with
   in the same batch".
 - After a `never_started_pending` or `superseded_in_batch` failure, you may
   resubmit `deploy_workflow`. For a superseded row, poll the kept deployment id.
-- On the first `not_found` for that just-returned id: back off **30s**, then
-  **60s**, then **120s**, then **stop**. Report the id and the error. Do not
-  call `get_deployment` for that id again on a later turn. Do not look up a
-  different id. Do not call `deploy_workflow` / `deploy_project` again to "fix"
-  `not_found`.
-- `not_found` on a `deployment_id` that `deploy_workflow` just returned is no
-  longer an expected race. Report it as a platform fault. The backoff-then-stop
-  rule above still applies.
+- On the first `not_found` for a `deploy_workflow` id this turn just returned:
+  back off **30s**, then **60s**, then **120s**, then **stop**. Report the id
+  and the error. Do not call `get_deployment` for that id again on a later turn.
+  Do not look up a different id. Do not call `deploy_workflow` /
+  `deploy_project` again to "fix" `not_found`. That `not_found` is no longer an
+  expected race. Report it as a platform fault. `not_found` from
+  `get_deployment` on a project deploy run id is expected. Poll that id with
+  REST GET or CLI `loxtep deployments get` instead.
 - Never call `deploy_workflow` again for a workflow while a deployment for it is
   `pending` or `in_progress` on that instance.
 - Always pass full UUIDs to `get_deployment` and other ops — never truncated
