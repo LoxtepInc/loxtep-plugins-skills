@@ -109,8 +109,12 @@ list in SKILL.md does not cover it (instance selection, `ambiguous_instance`,
   Flow J. Use **`data-product-modeling`** for schema design only.
 - **Catalog or Council quality rules alone never run** — A product can be Ready
   with `awaiting_live_measurement` while its Quality tab remains **Never**.
-  Include and deploy one `quality-rules/{id}.json` evaluator for the product,
-  then verify `get_quality_score` after the first batch.
+  Deploy the producing workflow. Deploy adds one evaluator in memory when the
+  product has enabled, unsuppressed effective rules and no declared
+  `quality-rules` node for it. The workspace is unchanged. Declare
+  `quality-rules/{id}.json` only to choose the node, or when the deploy warning
+  names that file because the output-queue writer could not be identified. Then
+  verify `get_quality_score` after the first batch.
 - Missing **`project_id`** on project-scoped workflow/connection ops.
 - **Deployment required before SDK ingestion** — Creating workflows,
   connections, and data products via MCP only defines the graph. Queues and bots

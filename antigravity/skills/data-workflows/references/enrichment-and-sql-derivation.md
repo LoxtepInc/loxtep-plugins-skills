@@ -41,8 +41,10 @@ Canonical reference:
 2. **`get_entity_schemas`** with `pattern: "enrichment"`.
 3. Compose enrichment bundle: `data-product-trigger` connection + transforms +
    sink `data-products` node; wire `upstream_entity_id` chain. When the sink has
-   effective quality rules, include one `quality-rules/{id}.json` node pointed
-   at the node that writes the sink's output queue.
+   effective quality rules and no declared quality-rules node, deploy adds one
+   in memory. Declare `quality-rules/{id}.json` only to choose that node, or
+   when deploy warns that it could not identify the writer of the sink's output
+   queue. Point a declared node at that writer.
 4. **`save_workflow_bundle`** (`dry_run: true` then persist).
 5. **Deploy enrichment** (`deploy_workflow`).
 

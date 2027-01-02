@@ -128,8 +128,10 @@ and queue to target:
 **Recommended agent sequence for SDK ingestion:**
 
 1. Complete Flows B/C/E (project + workflow + graph with connection + data
-   product). If the product has effective quality rules, include its one
-   `quality-rules/{id}.json` evaluation node before saving.
+   product). Deploy adds one quality evaluation node when the product has
+   effective rules and none is declared. Include `quality-rules/{id}.json`
+   before saving only to choose that node, or when a deploy warning names the
+   file.
 2. Ensure user has an instance (`loxtep_workspace` → `list_instances`)
 3. Deploy:
    - **Quick iteration:** `loxtep_build` → `deploy_workflow` with `project_id` +
@@ -206,9 +208,10 @@ runtime bindings; then the SDK resolves everything from the data product
 **name**.
 
 1. **Read schemas** — `get_entity_schemas` with `pattern: "ingestion"`.
-2. **Compose bundle** — SDK connection + data product in `files` (Flow E), plus
-   one `quality-rules/{id}.json` evaluation node when the product has effective
-   quality rules.
+2. **Compose bundle** — SDK connection + data product in `files` (Flow E).
+   Deploy adds one `quality-rules` evaluation node when the product has
+   effective quality rules and none is declared. Add the file yourself only to
+   choose that node, or when deploy warns it could not.
 3. **`save_workflow_bundle`** — dry run then persist.
 4. **Deploy** — `deploy_workflow` (Flow H).
 5. **Write / read via SDK** (see **`loxtep-sdk`**) — resolve by data product
