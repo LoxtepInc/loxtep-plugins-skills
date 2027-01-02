@@ -55,7 +55,12 @@ SKILL.md does not cover it.
   `error.details` holds `deployment_id`, `status`, `instance_id`, and
   `project_id`. Poll that `deployment_id`. `force_redeploy` skips this guard.
   `deploy_project` does not use this workflow-on-instance conflict check. The
-  deploy path does not consult this flag when it uploads code.
+  deploy path does not consult this flag when it uploads code. REST
+  `POST /workflows/projects/{project_id}/deploy` with `version_id` set returns
+  HTTP 409 when a project deploy run for that project and instance is already in
+  progress, and does not join it. `force_redeploy` does not skip that 409.
+  Without `version_id`, that POST still joins the in-progress run. MCP
+  `deploy_project` does not send `version_id`.
 - **`expected_workspace_revision`** on `deploy_workflow` is optional (`sha256:`
   plus 64 hex digits). Pass `workspace_revision` from `get_workflow_graph` for
   the same instance. Do not pass `deployment.workspace_revision`. When it is

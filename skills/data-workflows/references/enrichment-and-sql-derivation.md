@@ -205,10 +205,21 @@ not change. In Studio, open the flow and select its SQL query card.
 
 **Unique identifier (refuse the call):** `preview_query_trigger` and
 `run_query_trigger` concatenate the source values named by `primary_key` with
-`|` into `lx__id` (city + obs_date → `Austin|2024-06-15`). They refuse when any
-of those values is missing, empty, `null`, or an object. Do not concatenate
+`|` into `lx__id` (city + obs_date → `Austin|2024-06-15`). Do not concatenate
 blanks into a fake `lx__id` (`Austin|`). `query_trigger.primary_key` is that
 source-field list for the SQL trigger. It does not set the product storage key.
+
+`preview_query_trigger` checks those values on the rows in its sample. The
+sample is 20 rows unless you pass `limit` (1 to 100). It refuses the call when
+any of those rows has a missing, empty, `null`, or object key value.
+`run_query_trigger` checks the first 20 rows the query returns before it starts
+the registered bot. When identifier fields or values are refused, the error is
+the full reason. It begins
+`Materialize refused: event has no viable unique identifier already set.` A
+failed, partial, or refused inspect is that one read and does not start the bot.
+The bot then runs the full query. A row past those 20 with a missing, empty,
+`null`, or object key value is skipped. In `snapshot` mode, withdrawal is then
+refused (`refusing to withdraw sink keys after an incomplete identity set`).
 
 The product storage key is one identity. Fields marked `is_primary_key`,
 `schema.key` (that same list, in field order), and the primary entity
@@ -236,11 +247,22 @@ or coerce an empty date to `1970-01-01` / unix 0.
    `derives_from` lineage from the sink to each pinned input.
 2. Template: https://github.com/LoxtepInc/loxtep-project-template
    (`templates/workflows/sql-query-enrichment/`).
-3. Sink is a normal queue-backed data product. Deploy binds the queue only.
-   Iceberg is a separate enable: `loxtep_observe` → `enable_iceberg_table` with
-   `_metadata.skill_name: "data-workflows"` after the storage identity is set
-   (`schema.key` / `is_primary_key`). Omit `backfill_from` to skip history
-   replay. Do not `POST …/iceberg`. Writers skip until config sync succeeds.
+3. Sink is a saved data product in the same project. On `deploy_workflow`, when
+   that sink has no runtime queue and no queryable warehouse table yet, deploy
+   creates the catalog row and the runtime sink queue, enables Iceberg from the
+   saved product schema and the target instance, then registers the query
+   trigger. Do not call `enable_iceberg_table` or create the sink table before
+   that first deploy. When the saved schema has no fields, top-level fields come
+   from `schema.targetSchema.properties`. Nested object and array properties are
+   skipped, and so are properties with no string type. If that yields no fields,
+   Iceberg is not enabled and deploy continues. An unknown sink id is still
+   refused
+   (`sql_materialize sink <id> is not a queryable table in the warehouse catalog`).
+   A sink that is already Iceberg-enabled is not enabled again. A failed enable
+   fails the deploy with
+   `Iceberg enable for query trigger sink <id> stopped: <reason>` and does not
+   retry or poll. These skips do not fail the deploy:
+   `duckdb_table_not_iceberg`, `warehouse_primary_sink`, `already_queryable`.
 4. **`save_workflow_bundle`** → **`deploy_workflow`** (registers query_trigger
    producer, not shared `transformers-*`). Enable Iceberg on each source you
    will scan before running the query. Existing query-trigger workflows must be
@@ -249,10 +271,17 @@ or coerce an empty date to `1970-01-01` / unix 0.
    (emit rows to the sink queue) or wait for the cron schedule. Both read the
    workflow from the selected instance workspace. Optional `instance_id` picks
    it; omitted uses the session or project binding. Load failure:
-   `Failed to load workflow <id> on instance <id|(none)>`. Both refuse unless
-   every source value that would go into `lx__id` is already a non-empty scalar
-   on each row. Both also refuse a warehouse read whose `status` is not
-   `completed`: a parquet-fallback **partial** Iceberg read is
+   `Failed to load workflow <id> on instance <id|(none)>`.
+   `preview_query_trigger` refuses when a sampled row's `primary_key` value is
+   missing, empty, `null`, or an object. `run_query_trigger` checks identifier
+   values on the first 20 rows, and the error names the full reason (it begins
+   `Materialize refused: event has no viable unique identifier already set.`). A
+   failed, partial, or refused inspect does not start the bot. Rows past that
+   sample with a missing, empty, `null`, or object key value are skipped by the
+   bot run. In `snapshot` mode that skip refuses withdrawal
+   (`refusing to withdraw sink keys after an incomplete identity set`). Both
+   also refuse a warehouse read whose `status` is not `completed`: a
+   parquet-fallback **partial** Iceberg read is
    `SQL preview refused a partial Iceberg read` (preview) or
    `Query trigger inspect refused a partial Iceberg read` (run) — the bot is not
    triggered. Other non-completed statuses (failed timeout, DuckDB

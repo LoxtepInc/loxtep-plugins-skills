@@ -101,10 +101,17 @@ mismatch: [references/environment-key.md](references/environment-key.md).
 2. `deploy_workflow` — deploy one workflow (`project_id`, `workflow_id`,
    `instance_id`). Prefer this for a one-workflow change.
 3. `deploy_project` — deploy the whole project (first deploy, or several changed
-   workflows). It snapshots the project.
+   workflows). It deploys the current synced workspace. It does not create a
+   project snapshot. MCP does not send `version_id`. Which workflows it deploys
+   is in [bus bot adoption](references/bus-bot-adoption.md).
 4. Poll the id this turn's deploy returned (rules below). `get_deployment`
    resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.
+   Pass the `instance_id` you deployed to (otherwise the session bind instance
+   is used; with neither, the latest deployment across all instances can be
+   returned). The response `instance_id` says which instance the mapping came
+   from: the deployment's instance, or the selected catalog scope, or null for
+   an unpinned catalog read. A missing mapping names that instance.
 
 Deploys scan the instance's existing bots and adopt in-scope ones. If a deploy
 reports `unmanaged_bots` or fails during that scan, read
@@ -143,17 +150,17 @@ not reverse persisted schema or data changes.
 | `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`, `expected_workspace_revision` |
 | `loxtep_observe` | `list_deployments`    | organization | — (live status: pass `instance_id`)        | `project_id`, `instance_id`, `workflow_id`, `status`               |
 | `loxtep_observe` | `get_deployment`      | organization | `deployment_id`                            | —                                                                  |
-| `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`                                                      |
+| `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`, `instance_id`                                       |
 
 ## MCP mapping
 
 | Step            | Tool             | `operation`           | Scope        | Notes                                                                                                                           |
 | --------------- | ---------------- | --------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | List            | `loxtep_observe` | `list_deployments`    | organization | Live status **requires** `instance_id`; also filter `project_id`, `workflow_id`, `status`                                       |
-| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                                                            |
+| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys the workflows this deploy submits. A saved workflow left out keeps its bots and is not deployed. See bus bot adoption.  |
 | Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; pin with `expected_workspace_revision` from `get_workflow_graph`; `skip_validation` bypasses pre-deploy checks |
 | Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                                                              |
-| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                                                                                      |
+| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Pass the `instance_id` you deployed to. Response `instance_id` is that deployment's instance, the catalog scope, or null.       |
 
 ## Deployment status polling rules
 
@@ -179,10 +186,12 @@ not reverse persisted schema or data changes.
   `result.workflows_submitted` is missing, not an array, or empty, and
   `requested_at` (else `created_at`) is at least 15 minutes old. `data.status`
   is `failed` and `data.error` is the orchestration timeout message. A run that
-  already lists submitted workflows stays `in_progress`. MCP `get_deployment`
-  reads the `deployments` table only and does not resolve that run id, so it
-  does not apply this check. The check runs on that GET. Not run live.
-  Unverified. Full text:
+  already lists submitted workflows stays `in_progress`. A pinned run whose
+  synced commit changed before fan-out is `failed` on that same GET, with
+  `data.error` set to the pin rejection. That failure does not set
+  `completed_at`. MCP `get_deployment` reads the `deployments` table only and
+  does not resolve that run id, so it does not apply this check. The check runs
+  on that GET. Not run live. Unverified. Full text:
   [references/deployment-status-polling.md](references/deployment-status-polling.md).
 - On `not_found` for a `deploy_workflow` id this turn just returned: back off
   30s, 60s, 120s, then **stop** and report it as a platform fault. Do not
@@ -209,12 +218,18 @@ Exact read paths, the never-started sweep, and the conflict guard:
 - **`deploy_project` is async.** REST `POST /workflows/projects/{id}/deploy`
   returns `run_id` and `deployment_id` (the same run id) with `status`
   `requested`, or `status` `in_progress` and `joined: true` when it joins a
-  running run. There is no `deployments` row for that id. Poll it with REST GET
-  or CLI `loxtep deployments get` (the stall rule above). MCP `deploy_project`
-  returns `deployment_id`, `status`, and `message` from that body and does not
-  return `run_id` or `joined`. MCP `get_deployment` does not resolve the run id.
-  After workflows are submitted, poll `list_deployments` by each `workflow_id`
-  and the same `instance_id`.
+  running run. A body that sets `version_id` never joins. An in-progress project
+  deploy for that project and instance is HTTP 409
+  `A deployment of this project is already in progress. This commit was not deployed. Retry after that deployment finishes.`
+  `version_id` is a Git SHA from `list_versions` and must match the synced
+  commit. The deploy still deploys the current synced workspace. It does not
+  check out an older commit. MCP `deploy_project` does not accept or send
+  `version_id`, so that tool still joins. There is no `deployments` row for the
+  run id. Poll it with REST GET or CLI `loxtep deployments get` (the stall rule
+  above). MCP `deploy_project` returns `deployment_id`, `status`, and `message`
+  from that body and does not return `run_id` or `joined`. MCP `get_deployment`
+  does not resolve the run id. After workflows are submitted, poll
+  `list_deployments` by each `workflow_id` and the same `instance_id`.
 
 Every other pitfall: [references/pitfalls.md](references/pitfalls.md). Managed
 and self-hosted code bucket and workspace storage errors:

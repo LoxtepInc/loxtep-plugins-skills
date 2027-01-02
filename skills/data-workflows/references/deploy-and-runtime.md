@@ -26,18 +26,24 @@ Pass the instance you are deploying to as `instance_id`. See
 | 2b   | Deploy single workflow           | `loxtep_build`     | `deploy_workflow`     | `project_id`, `workflow_id`, `instance_id`                                                                                                                                  |
 | 3a   | Poll a workflow deployment       | `loxtep_observe`   | `get_deployment`      | `deployment_id` from `deploy_workflow`                                                                                                                                      |
 | 3b   | Poll a project run id            | REST or CLI        | —                     | `deployment_id` from `deploy_project` only when it is a run id. MCP `get_deployment` resolves an existing `deployments` row returned by `deploy_project`, but not a run id. |
-| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`                                                                                                                                                 |
+| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`, optional `instance_id` (the instance you deployed to)                                                                                          |
 | 5    | Archive (decommission) when done | `loxtep_build`     | `archive_workflow`    | `project_id`, `workflow_id`, optional `instance_id`, `force`                                                                                                                |
 
 **Choosing `deploy_project` vs `deploy_workflow`:**
 
 | Use case                          | Operation                                                   | Why                                                                                                                                                                                                                              |
 | --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First deploy to an instance       | `deploy_project`                                            | Snapshots entire workspace and deploys atomically with a version for rollback.                                                                                                                                                   |
+| First deploy to an instance       | `deploy_project`                                            | Deploys every workflow from the current synced workspace. Does not create a project snapshot or check out an older commit.                                                                                                       |
 | Promote stage → prod              | `deploy_project` / `deploy_workflow` to a **prod** instance | **Promote the flow with rebinding** — sibling products (`logical_key` + `environment_key`) and per-instance connection bindings. Never treat “deploy the same product runtime across stage and prod” as promotion. See ADR 0013. |
-| Iterating on a single workflow    | `deploy_workflow`                                           | Faster — targets one workflow without snapshotting the full project. Ideal during development.                                                                                                                                   |
-| After changing multiple workflows | `deploy_project`                                            | Ensures all changes deploy together with a consistent snapshot.                                                                                                                                                                  |
+| Iterating on a single workflow    | `deploy_workflow`                                           | Faster — targets one workflow. Ideal during development.                                                                                                                                                                         |
+| After changing multiple workflows | `deploy_project`                                            | Deploys the current synced workspace for the workflows in the project together. Does not create a project snapshot.                                                                                                              |
 | Redeploying after a graph change  | `deploy_workflow`                                           | Quick redeploy of just the affected workflow.                                                                                                                                                                                    |
+
+Which workflows `deploy_project` deploys is in **`loxtep-deployments`**, bus bot
+adoption. It leaves out an inactive saved workflow the workspace scan did not
+find. It also skips an entity-index workflow that is neither saved nor found by
+that scan. Active workflows are still submitted when the scan did not find them.
+Unverified.
 
 **Example — deploy_project (full project):**
 
@@ -101,11 +107,22 @@ a verified revision.
 
 **Versioning behavior:**
 
-- `deploy_project` — When `version_id` is omitted (default via MCP),
-  automatically creates a project snapshot before deploying. This snapshot is
-  immutable and can be used for rollback via `restore_version`. Each deployment
-  also creates a `deployment_version` record tracking validation, approval, and
-  deployment history per workflow.
+- `deploy_project` — Deploys the current synced workspace. Omitting `version_id`
+  does not create a project snapshot and is not a `restore_version` rollback
+  point. MCP `deploy_project` does not accept or send `version_id`. REST and the
+  released SDKs can set `version_id` to a Git commit SHA from `list_versions`.
+  The synced commit (`projects.github_last_commit_sha`) must be that commit (the
+  full SHA, or a prefix of at least 7 characters of that one 40-character synced
+  SHA). The pin is a guard. The deploy does not check out an older commit, and
+  the SHA is not the `versions/{version_id}/` folder. A mismatch is HTTP 400 and
+  nothing is deployed. If a project deploy run for that project and instance is
+  already in progress, a pinned request is HTTP 409
+  `A deployment of this project is already in progress. This commit was not deployed. Retry after that deployment finishes.`
+  and does not join. `force_redeploy` does not skip that 409. Without
+  `version_id`, REST still joins (`status` `in_progress`, `joined: true`). A
+  workflow deploy still writes a `deployment_version` row. Its
+  `source_version_id` is the workflow deploy context `version_id` when that
+  field is set. The project pin is not copied onto that request.
 - `deploy_workflow` — Creates a `deployment_version` record for the targeted
   workflow (version_number auto-increments per workflow+instance). Does **not**
   create a full project snapshot — use `create_snapshot` manually if you need a
@@ -115,7 +132,8 @@ a verified revision.
 agent must resolve the runtime configuration so the SDK client knows which bot
 and queue to target:
 
-1. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id`
+1. `loxtep_build` → `get_runtime_mapping` with `workflow_id`, `project_id`, and
+   the `instance_id` you deployed to
 2. From the response, identify the **connection entity's container** (match by
    `entity_id`)
 3. Extract the `bot_ids[0]` (the deployed bot) and `queue_ids` (input queue) for
@@ -150,18 +168,25 @@ and queue to target:
 
    Otherwise MCP `deploy_project` calls REST
    `POST /workflows/projects/{id}/deploy`. This includes every call with
-   `force_redeploy: true`. That REST endpoint always returns a `project_deploy`
-   run id, never a `deployments` row id: it returns the id of an active run for
-   the project and instance (an `in_progress` run requested less than 6 hours
-   ago: `status` `in_progress`, `joined: true`, and it requests a follow-up run)
-   or starts a new run (`status` `requested`). It does not do the MCP check for
-   an existing `deployments` row. REST returns the run id as both `run_id` and
+   `force_redeploy: true`. MCP does not send `version_id`. That REST endpoint
+   returns a `project_deploy` run id, never a `deployments` row id, except when
+   the body sets `version_id` and a project deploy run for that project and
+   instance is already in progress: HTTP 409
+   `A deployment of this project is already in progress. This commit was not deployed. Retry after that deployment finishes.`
+   That 409 does not join the run, and `force_redeploy` does not skip it.
+   Without `version_id`, REST returns the id of an active run for the project
+   and instance (an `in_progress` run requested less than 6 hours ago: `status`
+   `in_progress`, `joined: true`, and it requests a follow-up run) or starts a
+   new run (`status` `requested`). It does not do the MCP check for an existing
+   `deployments` row. REST returns the run id as both `run_id` and
    `deployment_id`; MCP `deploy_project` returns it as `deployment_id` and does
    not return `run_id` or `joined`. MCP `get_deployment` does not resolve a
    project deploy run id and returns `Deployment not found`. Poll that id with
    REST `GET /workflows/deployments/{deployment_id}` or CLI
    `loxtep deployments get` (unsubmitted stall rule in
-   **`loxtep-deployments`**). From the handlers, not a live call. Unverified.
+   **`loxtep-deployments`**). A pinned run that fails because the synced commit
+   changed before fan-out is `failed` on that GET, with `data.error` set to the
+   pin rejection. From the handlers, not a live call. Unverified.
 
    Follow **`loxtep-deployments`**, Deployment status polling rules, including
    `never_started_pending` and `superseded_in_batch` for `deployments` rows. MCP
@@ -185,8 +210,9 @@ and queue to target:
    and does not fail stale never-started rows. A pending or in_progress
    deployment of the same workflow on another instance does not block.
 
-5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
-   returns the deployed bot ID and queue names
+5. `loxtep_build` → `get_runtime_mapping` with `workflow_id`, `project_id`, and
+   the `instance_id` you deployed to — returns the deployed bot ID and queue
+   names. The response `instance_id` says which instance the mapping came from.
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
    the resolved `bot_id` and queue, then write events via the stream bus
 7. After the first batch, call `get_quality_score` and confirm at least one

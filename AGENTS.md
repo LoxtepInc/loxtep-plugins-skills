@@ -452,6 +452,11 @@ key parameters.
 | `query_context` | organization | `query` | `backends`, `max_results`, `include_plan` |
 | `check_context_readiness` | organization | — | — |
 | `check_question_answerability` | organization | — | — |
+| `check_action` | organization | — | — |
+| `list_product_metrics` | organization | — | — |
+| `get_product_metric` | organization | — | — |
+| `resolve_product_metric` | organization | — | — |
+| `submit_meaning_correction` | organization | — | — |
 | `list_procedures` | organization | — | — |
 | `get_procedure` | organization | `procedure_id` | — |
 | `create_procedure` | organization | `name`, `graph` | — |
