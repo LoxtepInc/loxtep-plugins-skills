@@ -154,7 +154,7 @@ not reverse persisted schema or data changes.
 | Step            | Tool             | `operation`           | Scope        | Notes                                                                                                                           |
 | --------------- | ---------------- | --------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | List            | `loxtep_observe` | `list_deployments`    | organization | Live status **requires** `instance_id`; also filter `project_id`, `workflow_id`, `status`                                       |
-| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                                                            |
+| Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys the workflows this deploy submits. A saved workflow left out keeps its bots and is not deployed. See bus bot adoption.  |
 | Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; pin with `expected_workspace_revision` from `get_workflow_graph`; `skip_validation` bypasses pre-deploy checks |
 | Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                                                              |
 | Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Pass the `instance_id` you deployed to. Response `instance_id` is that deployment's instance, the catalog scope, or null.       |

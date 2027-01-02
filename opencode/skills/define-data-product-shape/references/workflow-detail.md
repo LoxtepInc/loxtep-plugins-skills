@@ -186,6 +186,7 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    `protobuf`, so an empty `properties` object does not by itself block a
    restore there. A document that drops a protected name is not a restore. The
    first candidate that would change the primary key stops the walk: `code` is
+a document that still mismatches does not either.
    `primary_key_changed`, `tool` is `null`, blocker `corrected_shape_required`
    is not set, and `effect` is
    `Restore is refused because it would change the primary key. schema.key stays unchanged.`
