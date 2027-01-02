@@ -1,5 +1,3 @@
-<!-- GENERATED FILE -- single source: loxtep/scripts/plugins-skills-generate-skills.mjs. From the loxtep root run `PLUGINS_SKILLS_ROOT=<plugins-skills> node scripts/sync-skills-to-plugins-skills.mjs` (or that generator with PLUGINS_SKILLS_ROOT set). Do not edit client copies; do not run sibling scripts/generate-skills.mjs. -->
-
 # Bots already on the instance (adoption and unmanaged bots)
 
 Load this when a deploy reports `unmanaged_bots`, fails while scanning the
@@ -66,9 +64,12 @@ Unverified.
 
 If no workflow remains to deploy, including when every workflow was skipped or
 the project has none, the project deploy still records adopted workflows and
-archives nothing. The run finishes with reason `no_workflows`. `get_deployment`
-on that project run reports status `failed` and `error` `no_workflows`. Adopted
-rows can still appear in `list_deployments` with status `deployed`. Unverified.
+archives nothing. The run finishes with reason `no_workflows`. Poll that run id
+with REST `GET /workflows/deployments/{deployment_id}` or CLI
+`loxtep deployments get`. That read reports status `failed` and `error`
+`no_workflows`. MCP `get_deployment` reads only `deployments` rows and does not
+resolve a project run id. Adopted rows can still appear in `list_deployments`
+with status `deployed`. Unverified.
 
 If the bot list cannot be read, a bot's settings are malformed, or the workspace
 read fails, the deploy fails and nothing is archived. On a project deploy run,

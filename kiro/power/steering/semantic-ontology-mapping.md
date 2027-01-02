@@ -360,8 +360,9 @@ Call `loxtep_query` with operation `search_catalog` and that question. Read
 aliases), `discovery.matched_metrics` (`metric_definition_id`, `name`,
 `display_name`, `match_kinds`; attached active metrics the question names;
 absent when none), `discovery.explanation`, `discovery.answerability`,
-`discovery_index`, and `hybrid_degraded`. `discovery.sql_declared` is true only
-when SQL is declared.
+`discovery_index`,
+and `hybrid_degraded`. `discovery.sql_declared` is true only when SQL is
+declared.
 
 `match_kinds` may be exact, lexical, synonym, semantic, or relationship.
 `answerability` is `candidate`, `unresolved_meaning`, `needs_event_history`, or
