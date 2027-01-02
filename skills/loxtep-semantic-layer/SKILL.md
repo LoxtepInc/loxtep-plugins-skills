@@ -280,10 +280,10 @@ by `id`. Payloads, retrieval patterns and examples:
 
 There are **no** hosted MCP ops named `list_metrics` or `describe_schema`. Use:
 
-| COA intent                        | Loxtep ops                                                                          |
-| --------------------------------- | ----------------------------------------------------------------------------------- |
-| List metrics / dimensions         | `search_semantic_layer`, `get_compounding_metric`, `list_quality_rules`             |
-| Describe schema / ontology tables | `get_table_schema`, `get_schema`, `list_ontology_concepts`, `get_semantic_artifact` |
+| COA intent                        | Loxtep ops                                                                                                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List metrics / dimensions         | `list_product_metrics`, `get_product_metric`, `resolve_product_metric` (definitions + reliance; they do not run SQL). Also `search_semantic_layer`, `get_compounding_metric`, `list_quality_rules` |
+| Describe schema / ontology tables | `get_table_schema`, `get_schema`, `list_ontology_concepts`, `get_semantic_artifact`                                                                                                                |
 
 <!-- SCOPE_BLOCK -->
 
@@ -324,8 +324,7 @@ Call `loxtep_query` with operation `search_catalog` and that question. Read
 (`term_id`, label, aliases), `discovery.matched_metrics`
 (`metric_definition_id`, `name`, `display_name`, `match_kinds`; attached active
 metrics the question names; absent when none), `discovery.explanation`,
-`discovery.answerability`,
-`discovery.limitations`, `discovery.unresolved`,
+`discovery.answerability`, `discovery.limitations`, `discovery.unresolved`,
 `discovery.consumption_methods`, `discovery.sql_declared`,
 `discovery.index_status`, `discovery.source_revision`,
 `discovery.indexed_revision`, plus `discovery_index` and `hybrid_degraded`.

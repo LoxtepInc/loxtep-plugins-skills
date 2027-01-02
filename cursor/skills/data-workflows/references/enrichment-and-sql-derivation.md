@@ -214,14 +214,14 @@ source-field list for the SQL trigger. It does not set the product storage key.
 `preview_query_trigger` checks those values on the rows in its sample. The
 sample is 20 rows unless you pass `limit` (1 to 100). It refuses the call when
 any of those rows has a missing, empty, `null`, or object key value.
-`run_query_trigger` checks the first 20 rows the query returns before it
-starts the registered bot. When identifier fields or values are refused, the
-error is the full reason. It begins `Materialize refused: event has no viable
-unique identifier already set.` A failed, partial, or refused inspect is that
-one read and does not start the bot. The bot then runs the full query. A row
-past those 20 with a missing, empty, `null`, or object key value is skipped.
-In `snapshot` mode, withdrawal is then refused (`refusing to withdraw sink
-keys after an incomplete identity set`).
+`run_query_trigger` checks the first 20 rows the query returns before it starts
+the registered bot. When identifier fields or values are refused, the error is
+the full reason. It begins
+`Materialize refused: event has no viable unique identifier already set.` A
+failed, partial, or refused inspect is that one read and does not start the bot.
+The bot then runs the full query. A row past those 20 with a missing, empty,
+`null`, or object key value is skipped. In `snapshot` mode, withdrawal is then
+refused (`refusing to withdraw sink keys after an incomplete identity set`).
 
 The product storage key is one identity. Fields marked `is_primary_key`,
 `schema.key` (that same list, in field order), and the primary entity
@@ -277,13 +277,13 @@ or coerce an empty date to `1970-01-01` / unix 0.
    `preview_query_trigger` refuses when a sampled row's `primary_key` value is
    missing, empty, `null`, or an object. `run_query_trigger` checks identifier
    values on the first 20 rows, and the error names the full reason (it begins
-   `Materialize refused: event has no viable unique identifier already set.`).
-   A failed, partial, or refused inspect does not start the bot. Rows past
-   that sample with a missing, empty, `null`, or object key value are skipped
-   by the bot run. In `snapshot` mode that skip refuses withdrawal
+   `Materialize refused: event has no viable unique identifier already set.`). A
+   failed, partial, or refused inspect does not start the bot. Rows past that
+   sample with a missing, empty, `null`, or object key value are skipped by the
+   bot run. In `snapshot` mode that skip refuses withdrawal
    (`refusing to withdraw sink keys after an incomplete identity set`). Both
-   also refuse a warehouse read whose `status` is not
-   `completed`: a parquet-fallback **partial** Iceberg read is
+   also refuse a warehouse read whose `status` is not `completed`: a
+   parquet-fallback **partial** Iceberg read is
    `SQL preview refused a partial Iceberg read` (preview) or
    `Query trigger inspect refused a partial Iceberg read` (run) — the bot is not
    triggered. Other non-completed statuses (failed timeout, DuckDB

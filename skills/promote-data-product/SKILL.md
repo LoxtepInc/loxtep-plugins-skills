@@ -197,22 +197,21 @@ metadata:
   named override can't be used, or when In Progress catalog registration fails.
   A different `requested_at` is a different request.
 - Ready gate `lineage-exists` needs an active catalog edge. Deploying a workflow
-  with upstream wiring writes the edge (`derives_from`: `source_id` = the derived
-  registration, `target_id` = the upstream registration; a connection uses
-  `produces`) on the product's registration in the deployment instance's
+  with upstream wiring writes the edge (`derives_from`: `source_id` = the
+  derived registration, `target_id` = the upstream registration; a connection
+  uses `produces`) on the product's registration in the deployment instance's
   environment. That registration is the same id when the environment matches,
   and the sibling id after a cross-environment deploy. Check readiness and
-  lineage on that registration. Writing JSON into
-  `update_data_product.lineage` does **not** satisfy the gate. When readiness
-  names a missing edge (source type, source id, relationship, and data product),
-  redeploy that workflow or run the catalog-lineage-backfill migration. When a
-  deployment after the wiring carries the warning
-  `Catalog lineage was not recorded …` (`LINEAGE_EDGE_WRITE_FAILED`), do not
-  redeploy: report it and let a person run the backfill once the cause is fixed.
-  A manual edge is still `POST /dataproducts/lineage`. If the remediation says
-  the wiring lookup failed, the lookup did not succeed. Do not treat that as
-  "there is no wiring". Re-check with `get_promotion_readiness` +
-  `target_tier: gold`.
+  lineage on that registration. Writing JSON into `update_data_product.lineage`
+  does **not** satisfy the gate. When readiness names a missing edge (source
+  type, source id, relationship, and data product), redeploy that workflow or
+  run the catalog-lineage-backfill migration. When a deployment after the wiring
+  carries the warning `Catalog lineage was not recorded …`
+  (`LINEAGE_EDGE_WRITE_FAILED`), do not redeploy: report it and let a person run
+  the backfill once the cause is fixed. A manual edge is still
+  `POST /dataproducts/lineage`. If the remediation says the wiring lookup
+  failed, the lookup did not succeed. Do not treat that as "there is no wiring".
+  Re-check with `get_promotion_readiness` + `target_tier: gold`.
 
 ## References
 
