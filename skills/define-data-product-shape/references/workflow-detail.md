@@ -4,7 +4,7 @@ Load this when a definition call is refused or returns a field you do not
 recognize: `malformed_schema`, `schema_document_disagreement`,
 `unrecognized_constraint`, `insufficient_constraint`, `primary_key_changed`,
 `corrected_shape_required`, `shape_requirement_mismatch`, `stale_proposal`,
-`apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
+`stale_base`, `apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
 `ambiguous_workspace_bind`, `unknown_fields`, or `field_control_change` /
 `field_bindings` / `shape_document_repair` detail.
 
@@ -78,26 +78,42 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    `schema.sensitive_fields`, `schema.field_controls`, and
    `governance.pii_fields`.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
-   accept ontology mappings. Semantic bindings do not write `schema.key`. Map
-   each field with its full Shape path. Leaves are `patch_context.account_key`
-   and `items[].sku`. A declared nested object (a JSON Schema property with
-   child properties) is its own path: `context`, `context.source_position`,
-   `items[].details`, stored separately from `context.source_position.path` and
-   `items[].details.code`. Several leaf matches throw and name each full path.
-   Once a shape is applied, `submit_semantic_bindings_proposal`,
-   `revise_semantic_bindings_proposal`, and `approve_definition_proposal` (REST
-   `POST /semantic-layer/product-definition`,
-   `PUT /semantic-layer/semantic-proposals/{id}`, and
-   `POST /semantic-layer/product-definition` with `"action": "approve"`)
-   validate mapped fields against the current applied shape with the same path
-   lookup as apply. An exact path wins, including a declared container. A
-   container is addressable only by that exact path. A bare name (no `.`)
-   matches only when one leaf has that name. `source_position` alone is not
-   found. A dotted path is accepted only when it is that exact path.
-   `items.details` is not found when the schema path is `items[].details`.
-   `context.literal` is not found when the property name is `literal.key`.
-   Missing fields or ambiguous bare names are refused with `unknown_fields`
-   (HTTP 409 on REST). The message names every missing field
+   accept ontology mappings. Semantic bindings do not write `schema.key`. The
+   call stores `base_definition_revision` as the applied revision (pinned schema
+   version, or `none`). An omitted base counts as that revision. If the supplied
+   base, or an `evidence:<data_product_id>:<revision>` citation, differs, it
+   throws `stale_base` before any proposal row or Inbox approval request is
+   written. The message is
+   `Semantic bindings refused: <submitted base X; evidence revision Y> does not match applied version Z. Start a fresh proposal with submit_semantic_bindings_proposal and base_definition_revision Z.`
+   Only the parts that differ are named. `revise_semantic_bindings_proposal`
+   uses the same check as shape revise. The label is `submitted base` when a
+   base is sent, and `proposal base` for the stored base when it is omitted. It
+   refuses with `stale_base` before writing, and the new revision stores the
+   applied revision. An expired semantic proposal (approval request `expired`,
+   disposition still `pending`) whose stored base is older stores the applied
+   revision when the submitted base and the evidence match it. Shape revise is
+   unchanged (`Shape revision refused:` and `submit_shape_proposal`). MCP
+   returns `success: false`, `error` set to the sentence, and `message`
+   `stale_base`. Submit and revise call the service in process.
+   `POST /ai/mcp/tools/call` classifies the sentence as `execution` and returns
+   HTTP 500 `tool_failed`. Map each field with its full Shape path. Leaves are
+   `patch_context.account_key` and `items[].sku`. A declared nested object (a
+   JSON Schema property with child properties) is its own path: `context`,
+   `context.source_position`, `items[].details`, stored separately from
+   `context.source_position.path` and `items[].details.code`. Several leaf
+   matches throw and name each full path. Once a shape is applied,
+   `submit_semantic_bindings_proposal`, `revise_semantic_bindings_proposal`, and
+   `approve_definition_proposal` (REST `POST /semantic-layer/product-definition`
+   with `"action": "approve"`) validate mapped fields against the current
+   applied shape with the same path lookup as apply. An exact path wins,
+   including a declared container. A container is addressable only by that exact
+   path. A bare name (no `.`) matches only when one leaf has that name.
+   `source_position` alone is not found. A dotted path is accepted only when it
+   is that exact path. `items.details` is not found when the schema path is
+   `items[].details`. `context.literal` is not found when the property name is
+   `literal.key`. Missing fields or ambiguous bare names are refused with
+   `unknown_fields` (HTTP 409 on the approve POST). The message names every
+   missing field
    (`These fields are not in the applied shape: …. Remove them, or add them with submit_shape_proposal and have that applied first.`),
    every ambiguous bare name
    (`"<name>" matches <candidates>. Use the full path.`), and lists the
@@ -106,8 +122,8 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    that same check and refuses without recording approval, leaving the approval
    request `pending` so it can still be sent back or revised. A refused revision
    leaves the current revision open for review (disposition and the approval
-   request stay `pending`). With no applied shape, submissions are still
-   accepted.
+   request stay `pending`). With no applied shape, the field check still accepts
+   the submission.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` next to `catalog_snapshot`. Each row has `accepted_path`
    (the path you sent, with a `$.` root removed) and `materialized_path` (the

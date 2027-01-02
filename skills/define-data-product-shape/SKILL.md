@@ -96,13 +96,16 @@ separate.
    change remains `primary_key_changed`. Detail is in
    [references/workflow-detail.md](references/workflow-detail.md).
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
-   accept ontology mappings, and semantic bindings do not write `schema.key`.
-   Map each field with its full Shape path. Leaves are
-   `patch_context.account_key` and `items[].sku`. A declared nested object is
-   also a path (`context`, `context.source_position`, `items[].details`), stored
-   separately from its children. A name with no `.` matches a leaf only when it
-   is not already that exact path. Word the rationale, uncertainty, and gaps for
-   the approver, as in step 4.
+   accept ontology mappings, and semantic bindings do not write `schema.key`. A
+   submitted base or evidence revision that is not the applied revision is
+   `stale_base` before a review task exists; submit again with
+   `base_definition_revision` set to the applied revision (the same refusal
+   applies to `revise_semantic_bindings_proposal`). Map each field with its full
+   Shape path. Leaves are `patch_context.account_key` and `items[].sku`. A
+   declared nested object is also a path (`context`, `context.source_position`,
+   `items[].details`), stored separately from its children. A name with no `.`
+   matches a leaf only when it is not already that exact path. Word the
+   rationale, uncertainty, and gaps for the approver, as in step 4.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` (`accepted_path`, `materialized_path`) next to
    `catalog_snapshot`.
