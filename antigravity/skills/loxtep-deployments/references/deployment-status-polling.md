@@ -93,7 +93,23 @@ Load this when a deployment stays `pending` / `in_progress`, fails with
   run that is already `in_progress` returns `status` `in_progress`,
   `joined: true`, and `message`
   `This project is already deploying. Your latest changes will deploy as soon as it finishes.`
-  Those strings are from the handler. Not a live call.
+  A body that sets `version_id` does not join. The same in-progress run is HTTP
+  409
+  `A deployment of this project is already in progress. This commit was not deployed. Retry after that deployment finishes.`
+  `error.details` holds `project_id`, `instance_id`, `run_id`, and `version_id`.
+  `force_redeploy` does not skip that 409. `version_id` is a Git SHA from
+  `list_versions`. It must match `projects.github_last_commit_sha` (full SHA, or
+  a prefix of at least 7 characters of that one 40-character synced SHA). The
+  deploy still deploys the current synced workspace. It does not check out an
+  older commit, and the SHA is not a `versions/{version_id}/` folder. A mismatch
+  is HTTP 400 and nothing is deployed. MCP `deploy_project` does not send
+  `version_id`. Those strings are from the handler. Not a live call.
+
+  When the pin was accepted and the synced commit changes before fan-out, the
+  run is stored `failed` with `error_message` set to that same pin rejection.
+  `completed_at` is not set. This GET returns `data.status` `failed` and
+  `data.error` equal to that message. `data.completed_at` is absent unless the
+  row already had one.
 
   REST `GET /workflows/deployments/{deployment_id}` and CLI
   `loxtep deployments get <run_id>` look up a `deployments` row first. When none
