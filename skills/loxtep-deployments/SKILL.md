@@ -1,6 +1,6 @@
 ---
 name: loxtep-deployments
-version: 1.2.30
+version: 1.2.31
 scope: organization
 description:
   Use when the user wants to deploy a project or workflow to a runtime instance,
