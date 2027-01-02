@@ -146,11 +146,16 @@ author bundle → deploy → verify with `get_data_product`.**
      `data_product_id`. Add or override with `create_quality_rule` via
      `loxtep_define`. The gate checks each blocking rule's own `threshold`. A
      failed effective-rules lookup throws. Readiness does not substitute a
-     3-rule or 80% gate. Catalog rules are definitions only: hand off to
-     **`data-workflows` → Quality evaluation node (required for live quality)**
-     to add one `quality-rules/{id}.json` node for this product, deploy it, send
-     a batch, and confirm `get_quality_score` returns a measured score via
-     `loxtep_observe`.
+     3-rule or 80% gate. Catalog rules are definitions only. Hand off to
+     **`data-workflows` → Quality evaluation node**. When the product has
+     enabled, unsuppressed effective rules and no declared quality-rules node,
+     deploy synthesizes one in the deployment. The workspace stays unchanged.
+     Declare `quality-rules/{id}.json` only to choose the node, or when deploy
+     warns that it could not add one. Deploy the producing workflow, send a
+     batch, and confirm `get_quality_score` returns a measured score via
+     `loxtep_observe`. **Never** on the Quality tab means the evaluator is not
+     running. If the workflow was deployed before this subscription, deploy
+     again before measurements start.
    - Glossary terms on fields: `submit_semantic_bindings_proposal`
      (**`define-data-product-shape`**), approved and applied. `append_synonym`
      via `loxtep_meaning` adds an alias to an org term; it does not bind a
