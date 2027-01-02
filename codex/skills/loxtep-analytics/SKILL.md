@@ -168,6 +168,19 @@ Rebuild guidance in Pitfalls applies only when `recovery.action` is
 `_metadata.skill_name: "data-workflows"` and `dry_run: true` first; never
 rebuild without explicit confirmation.
 
+Do not run that rebuild for a field just added to a live product. Deploy first.
+On a deploy where the queue is unchanged, the deploy compares the live writer
+record with the product fields and, when the product has fields the writer
+lacks, sends one `iceberg-config-updated` event with those fields appended. The
+writer adds the columns on its next commit. `schema_mismatch` is expected until
+then, and a query that names a missing field can still return `recovery.action`
+`rebuild_iceberg`. That is not a reason to rebuild yet. A query that names a
+field the table does not have yet fails, and `SELECT *` names every field. Other
+queries work. Wait for the commit, then recheck `get_iceberg_health` before
+`rebuild_iceberg_table`. Renamed, retyped, and removed fields are not sent and
+still need a rebuild. A schema edit without a deploy does not reach the writer.
+Older rows read NULL for a new field until those rows are loaded again.
+
 `iceberg_health_status` / `iceberg_health_reason` being set is not itself a
 rebuild signal. Treat these warehouse statuses as follows (none of them include
 recovery, and none are a rebuild signal):
@@ -408,15 +421,17 @@ following as a live transcript.
   signal. Do not rebuild on `not_enabled` or `unknown`. Warehouse execute
   `retryable`, `unauthorized`, `metadata_config_error`, `history_not_written`,
   and `unreadable` without `recovery.action === 'rebuild_iceberg'` are also not
-  rebuild signals — see **Reading `execute_query` results**. `managed_s3_tables`
-  is a provisioned Amazon S3 Tables product (AWS-managed maintenance). Warehouse
-  `empty_ok` (`No Iceberg snapshots yet`) is `metadata_load: not_found`
-  (classified missing metadata JSON at a resolved location), not these catalog
-  states. Rebuild permanently deletes the table and recreates it from the queue.
-  Always `dry_run: true` first. Never rebuild without explicit confirmation. Do
-  not treat rebuild or backfill status as a lock — a second request while one is
-  running is accepted. An unexpected upstream 409 is an error, not "already
-  running".
+  rebuild signals — see **Reading `execute_query` results**. A `schema_mismatch`
+  just after added fields were deployed is expected until the next commit. Do
+  not rebuild for that; see **Reading `execute_query` results**.
+  `managed_s3_tables` is a provisioned Amazon S3 Tables product (AWS-managed
+  maintenance). Warehouse `empty_ok` (`No Iceberg snapshots yet`) is
+  `metadata_load: not_found` (classified missing metadata JSON at a resolved
+  location), not these catalog states. Rebuild permanently deletes the table and
+  recreates it from the queue. Always `dry_run: true` first. Never rebuild
+  without explicit confirmation. Do not treat rebuild or backfill status as a
+  lock — a second request while one is running is accepted. An unexpected
+  upstream 409 is an error, not "already running".
 
 <!-- BEGIN loxtep skill-scope (skill-package-v1) -->
 
