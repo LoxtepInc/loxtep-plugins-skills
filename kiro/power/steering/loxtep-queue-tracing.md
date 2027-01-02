@@ -349,26 +349,34 @@ not live captures.
 
 ## Ranged trace events
 
-`GET /app/observe/trace/{queue_id}/events` is a separate read from
-`read_queue_events`.
+To export queue events, call `GET /app/observe/trace/{queue_id}/events`. This is
+a separate read from `read_queue_events`.
 
-With `end` omitted, the route returns one Observe search page. Omitted `start`
-uses the default search window. `start=0` is the start of the queue.
+Leave both `start` and `end` off when you want the raw Observe search page for
+the default window. That body shape is unchanged.
 
-With both `start` and `end`, the body is `events`, `next`, `next_start`,
-`next_cursor`, `scan_incomplete`, and `range_complete`. `next`, `next_start`,
-and `next_cursor` are the same exclusive resume cursor: the last eid plus a
-space. A finished range sets those three to `null` and `range_complete` to
-`true`.
+Set `start` when you want an export, with or without `end`. `start=0` is the
+start of the queue (`historySearchAnchorEid`). The 200 body is `events`, `next`,
+`next_start`, `next_cursor`, `scan_incomplete`, and `range_complete`. `next`,
+`next_start`, and `next_cursor` are the same exclusive resume cursor: the last
+collected eid plus a space. A finished window sets those three to `null` and
+`range_complete` to `true`.
 
-`end` without `start` is HTTP 400 `start_required`. A malformed eid, or `end`
-before `start`, is HTTP 400 (`eid_path_timestamp_mismatch` or
-`range_end_before_start`) and does not call Observe. A page that is not an
-Observe search result is HTTP 502 `observe_search_shape_error`. A scan that
-stops with nothing collected is HTTP 503 `scan_incomplete`. Neither is an empty
-finished window. Events already collected before that stop are returned with
-`scan_incomplete: true` and the resume cursors set. Pass `next_cursor` unchanged
-as the next `start`.
+Omit `end` to read one Observe search page per request. Each request returns up
+to 100 events. When more remains, pass `next_cursor` back unchanged as the next
+`start`, including the trailing space. An open `start` also accepts timeline
+prefixes. The handler unit test uses `z/2026/09/22/17` as that open start. The
+eid-mismatch check does not run on an open start.
+
+`end` without `start` is HTTP 400 `start_required`. When `end` is set, a
+malformed eid, or `end` before `start`, is HTTP 400
+(`eid_path_timestamp_mismatch` or `range_end_before_start`) and does not call
+Observe. For `start=0`, the start compared with `end` is the history anchor, not
+`0`. A page that is not an Observe search result is HTTP 502
+`observe_search_shape_error`. An incomplete scan with nothing collected is HTTP
+503 `scan_incomplete`. Neither is an empty finished window. Events already
+collected before that stop are returned with `scan_incomplete: true` and the
+resume cursors set. Pass `next_cursor` unchanged as the next `start`.
 
 This route was checked against the handler and unit tests, not a live instance.
 Unverified against a running Observe bus.
