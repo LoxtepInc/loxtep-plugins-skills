@@ -64,9 +64,12 @@ Unverified.
 
 If no workflow remains to deploy, including when every workflow was skipped or
 the project has none, the project deploy still records adopted workflows and
-archives nothing. The run finishes with reason `no_workflows`. `get_deployment`
-on that project run reports status `failed` and `error` `no_workflows`. Adopted
-rows can still appear in `list_deployments` with status `deployed`. Unverified.
+archives nothing. The run finishes with reason `no_workflows`. Poll that run id
+with REST `GET /workflows/deployments/{deployment_id}` or CLI
+`loxtep deployments get`. That read reports status `failed` and `error`
+`no_workflows`. MCP `get_deployment` reads only `deployments` rows and does not
+resolve a project run id. Adopted rows can still appear in `list_deployments`
+with status `deployed`. Unverified.
 
 If the bot list cannot be read, a bot's settings are malformed, or the workspace
 read fails, the deploy fails and nothing is archived. On a project deploy run,
