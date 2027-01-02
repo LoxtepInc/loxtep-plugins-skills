@@ -45,25 +45,41 @@ product's shape and field meaning is **`define-data-product-shape`**
    unless the only change is renaming misspelled JSON Schema keywords (for
    example `additional_properties` to `additionalProperties`) on `definition`,
    with no `fields` in the body. That spelling fix keeps the version id. A
-   status-only change is allowed: `draft` to `active`, `active` to `deprecated`,
-   and `deprecated` to `archived`. An update that omits `fields`, `definition`,
-   and `status` is rejected with `fields, definition, or status is required`.
-   `update_schema` writes that exact `schema_version_id` and writes
-   `update_schema` writes that exact `schema_version_id` and writes
-   `description` onto the Shape summary. Omit `metadata` to keep the stored
-   version metadata. `metadata: {}` clears that object. A non-empty `metadata`
-   object replaces the stored object, and keys left out are removed. `null` is
-   rejected. `get_schema`, `list_schema_versions`, and `list_schemas` return
-   that summary. `patch_schema` edits the other summary fields (name, lifecycle,
-   owner, and alignment). A description-only `update_schema` leaves fields,
-   concept bindings, and the JSON Schema definition unchanged.
-   `add_schema_version` copies field concept bindings from the latest version
-   onto the new one. A field with the same name and type keeps `concept_id` and
-   `concept_status`, and `get_schema` on that version returns them. The field
-   input has no `concept_id` or `concept_status`, and leaving them out does not
-   clear a binding. A renamed field, or a field whose type changed, does not
-   keep the previous binding. A new field has none. **Meaning → Shapes** Binding
-   and **Edit shape** write the same fields.
+   status-only change is allowed on these edges: `draft` to `active` or
+   `discarded`; `active` to `deprecated`; `deprecated` to `archived`.
+   `discarded` has no outgoing edges. `active`, `deprecated`, and `archived`
+   cannot become `discarded`. The same status is a no-op. A new version cannot
+   start `discarded` (`A new version can't start discarded.`). `discarded` is
+   not `archived`. The row stays. It leaves review. `updated_by` and
+   `updated_at` are the audit. Other drafts and the published version are
+   unchanged. `update_schema` accepts `status` `discarded` with
+   `expected_updated_at` set to that version's current `updated_at`. Without it:
+   `Validation failed: expected_updated_at: expected_updated_at is required when status is discarded`.
+   Not a draft: `A <status> version can't become discarded.` Stale
+   `expected_updated_at`:
+   `This draft changed since you opened it. Refresh and try again.` Still
+   referenced by a product or contract in any environment:
+   `This draft is still applied to a product or named by a contract. Remove that pin before discarding it.`
+   Those three service refusals return
+   `{ success: false, error: <message>, message: "Update schema failed" }`, not
+   HTTP 409. HTTP PUT maps them to 409. An update that omits `fields`,
+   `definition`, and `status` is rejected with
+   `fields, definition, or status is required`. `update_schema` writes that
+   exact `schema_version_id` and writes `description` onto the Shape summary.
+   Omit `metadata` to keep the stored version metadata. `metadata: {}` clears
+   that object. A non-empty `metadata` object replaces the stored object, and
+   keys left out are removed. `null` is rejected. `get_schema`,
+   `list_schema_versions`, and `list_schemas` return that summary.
+   `patch_schema` edits the other summary fields (name, lifecycle, owner, and
+   alignment). A description-only `update_schema` leaves fields, concept
+   bindings, and the JSON Schema definition unchanged. `add_schema_version`
+   copies field concept bindings from the latest version onto the new one. A
+   field with the same name and type keeps `concept_id` and `concept_status`,
+   and `get_schema` on that version returns them. The field input has no
+   `concept_id` or `concept_status`, and leaving them out does not clear a
+   binding. A renamed field, or a field whose type changed, does not keep the
+   previous binding. A new field has none. **Meaning → Shapes** Binding and
+   **Edit shape** write the same fields.
 2. **Put a shape on a data product with `define-data-product-shape`**, not by
    applying it here: `get_definition_evidence` → `submit_shape_proposal` (start
    from this org shape) → a person approves → `apply_definition_proposal`. That

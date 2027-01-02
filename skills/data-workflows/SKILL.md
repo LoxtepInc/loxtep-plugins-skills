@@ -109,7 +109,8 @@ The repo leads; the Loxtep workspace is a copy that sync updates.
    `workflow_id`, `instance_id`. Do not use `deploy_project` or `loxtep deploy`
    for a one-workflow change. The first deploy of a project is `deploy_project`
    (what `get_journey_state` names when nothing is deployed yet).
-6. **Read back** names and runtime ids (`get_workflow`, `get_runtime_mapping`).
+6. **Read back** names and runtime ids (`get_workflow`, `get_runtime_mapping`
+   with the `instance_id` you deployed to).
 
 GitHub sync events use the `workflows-github-sync-requested` queue (see
 **`loxtep-queue-tracing`**). To rename a workflow, bot, product or queue, edit
@@ -306,7 +307,8 @@ With no instance selected, deploy and Observe are refused with
    returns `Deployment not found`. Poll the run id with REST GET or CLI
    `loxtep deployments get`, and poll `list_deployments` by each `workflow_id`
    and the same `instance_id` once workflows are submitted.
-4. `loxtep_build` → `get_runtime_mapping` for bots and queues.
+4. `loxtep_build` → `get_runtime_mapping` for bots and queues. Pass the
+   `instance_id` you deployed to (otherwise the session bind instance is used).
 5. SDK writes only after deploy (**`loxtep-sdk`**).
 
 Promote stage → prod by redeploying to the prod instance with rebinding (sibling

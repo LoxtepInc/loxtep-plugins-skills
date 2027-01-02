@@ -78,7 +78,9 @@ deployment.
 ### Flow — Record decision trace
 
 1. `record_decision_trace` with decision_id, procedure_id, step_id, inputs,
-   outcome, rationale, actor, timestamp.
+   outcome, and rationale. The server stamps timestamp when you omit it.
+   Also send `replaces_trace_id` or a `rule_refs` version. A trace without
+   who, why, and what it replaced is refused.
 2. Set `override: true` if the decision was manually overridden (emits audit
    event).
 3. On every action, also send what the decision relied on, so people can see a
@@ -91,8 +93,9 @@ deployment.
    - `data_refs: [{data_product_id, name, stage}]`
    - `needed_person` (true when a person had to decide) and `actor_type`
      (`agent`)
-4. Give the user the returned `receipt_path`. Never invent a version: leave it
-   out if the read didn't return one.
+4. Give the user the returned `receipt_path`. Copy `rule_refs` from
+   `check_action` when you checked a rule first. `check_action` does not write
+   the trace and does not perform the action.
 
 ### Flow — Dogfood feed (Observe + mining) — #4787
 
@@ -180,6 +183,11 @@ outage. Seed a demo org; do not “fix” Corporate emptiness.
 | `query_context`                | organization | read   |
 | `check_context_readiness`      | organization | read   |
 | `check_question_answerability` | organization | read   |
+| `check_action`                 | organization | read   |
+| `list_product_metrics`         | organization | read   |
+| `get_product_metric`           | organization | read   |
+| `resolve_product_metric`       | organization | read   |
+| `submit_meaning_correction`    | organization | write  |
 | `record_decision_trace`        | organization | write  |
 | `run_mining_pass`              | organization | write  |
 | `list_candidates`              | organization | read   |

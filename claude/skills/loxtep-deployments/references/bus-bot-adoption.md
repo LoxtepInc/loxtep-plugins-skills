@@ -44,21 +44,38 @@ for the target project, or when its workflow id is not in the workspace.
 `deploy_workflow` filters bots without `LOXTEP_WORKFLOW_ID` out of scope, so
 they do not count as unmanaged.
 
-`deploy_project` still archives a bot of the project you are deploying when that
-workflow is neither in the project catalog nor adopted. The archive sets the bot
-paused and archived. Bots of other projects, and bots with no project or
-workflow id, are left unchanged.
+When you run `deploy_project`, it selects workflows from the project's entity
+index. If that index is empty, it selects all saved workflows that are not
+deleted. It then skips:
 
-If the project catalog has no workflows, the project deploy still records
-adopted workflows and archives nothing. The run finishes with reason
-`no_workflows`. `get_deployment` on that project run reports status `failed` and
-`error` `no_workflows`. Adopted rows can still appear in `list_deployments` with
-status `deployed`.
+- A saved workflow with status `inactive` that the adoption scan did not find in
+  the project workspace.
+- An entity-index workflow that is neither saved (non-deleted) nor found by that
+  scan.
+
+Skipped workflows get no workflow deploy. The deploy still submits active
+workflows that the scan did not find.
+
+A project deploy preserves a bot if its workflow was submitted, is saved (not
+deleted), was adopted, or is in the project workspace. This includes all saved
+workflows the deploy leaves out, including skipped inactive workflows: their
+bots stay running or paused as before. It pauses and archives any other bot of
+that project, unless the bot is already paused and archived. Bots of other
+projects, and bots with no project or workflow id, are left unchanged.
+Unverified.
+
+If no workflow remains to deploy, including when every workflow was skipped or
+the project has none, the project deploy still records adopted workflows and
+archives nothing. The run finishes with reason `no_workflows`. `get_deployment`
+on that project run reports status `failed` and `error` `no_workflows`. Adopted
+rows can still appear in `list_deployments` with status `deployed`. Unverified.
 
 If the bot list cannot be read, a bot's settings are malformed, or the workspace
 read fails, the deploy fails and nothing is archived. On a project deploy run,
-`get_deployment` reports status `failed` and the message in `error`. Fix the
-cause named in the message, then deploy again.
+poll that run id with REST `GET /workflows/deployments/{deployment_id}` or CLI
+`loxtep deployments get`. That read reports status `failed` and the message in
+`error`. MCP `get_deployment` reads only `deployments` rows and does not resolve
+a project run id. Fix the cause named in the message, then deploy again.
 
 A failed bot-list read:
 
@@ -116,12 +133,33 @@ A workspace read that fails:
 Workspace lookup failed for project <projectId>: <message>
 ```
 
-After adoption succeeds, the workflow deploy reads the bot list again before it
-archives. If that read fails, the deploy fails and does not archive. This read
-runs after the deploy has registered its own bots:
+When the previous deployment of a workflow has `adopted_from_bus: true`,
+`deploy_workflow` reads `GET /api/cron` before it registers bots. A failed read
+throws `CronInventoryUnavailableError` before any version row, deployment row,
+bot registration, or archive write in `deployWorkflow`. The message is
+`GET /api/cron failed: <detail>`, or `GET /api/cron failed` when the scan has no
+detail. That function does not write a version or deployment row. The later
+archive step uses the bot ids from this read and does not scan again.
 
-```text
-Refusing to archive orphans for workflow <workflow_id>: live cron scan failed after bus adoption
-```
+On a project deploy, the workflow is stored with status `unchanged`, and the run
+stores that message once as `result.cron_inventory_error`. Text that contains
+`Observe proxy request failed` is kept over the generic scan text. The run
+closes `failed`. Poll the run id with REST
+`GET /workflows/deployments/{deployment_id}` or CLI
+`loxtep deployments get <run_id>`. `status` is `failed` and `error` is that one
+`GET /api/cron` message. Those workflows are omitted from `workflows_failed` and
+are not counted in `workflows_deployed`. A real per-workflow failure is still
+listed in `workflows_failed`. The project fan-out event has no `deployment_id`,
+so this path does not write a `deployments` row.
 
-Fix the bot-list read, then call `deploy_workflow` again.
+A standalone `deploy_workflow` (MCP, or REST `POST /workflows/deployments`) has
+already returned `deployment_id` with status `requested`. The bot then throws
+the same error. When the event has `deployment_id` and that row is still
+`pending` or `in_progress`, the bot stores the row `failed` and sets
+`deployment.errors` to that message, then rethrows. It does not write
+`cron_inventory_error`. MCP `get_deployment` on that id returns `status`
+`failed` and `error` set to the message.
+
+Not run live. Unverified.
+
+Fix the bot-list read, then deploy again.

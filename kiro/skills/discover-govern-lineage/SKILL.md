@@ -101,9 +101,11 @@ In lineage views:
   “feeder → consumer”; that breaks Ready promotion lineage and cache
   `upstream_count` for these types. Other relationship types use data-flow
   feeder → consumer.
-- **`get_lineage_impact`** returns **downstream** impact only. For upstream /
-  Ready lineage, use `get_data_product.lineage.upstream_count` or
-  `graph_traversal` with `direction: both`.
+- **`get_lineage_impact`** returns **downstream** impact only. Pass the
+  registration id for the environment you care about; deploy-recorded edges live
+  on each environment's registration. For upstream / Ready lineage, use
+  `get_data_product.lineage.upstream_count` or `graph_traversal` with
+  `direction: both`.
 
 <!-- BEGIN loxtep skill-scope (skill-package-v1) -->
 
@@ -169,8 +171,10 @@ relationships the question needs.
 
 Call `loxtep_query` with operation `search_catalog` and that question. Read
 `discovery.matched_fields` (full path and definition), `discovery.matched_terms`
-(`term_id`, label, aliases), `discovery.explanation`, `discovery.answerability`,
-`discovery.limitations`, `discovery.unresolved`,
+(`term_id`, label, aliases), `discovery.matched_metrics`
+(`metric_definition_id`, `name`, `display_name`, `match_kinds`; attached active
+metrics the question names; absent when none), `discovery.explanation`,
+`discovery.answerability`, `discovery.limitations`, `discovery.unresolved`,
 `discovery.consumption_methods`, `discovery.sql_declared`,
 `discovery.index_status`, `discovery.source_revision`,
 `discovery.indexed_revision`, plus `discovery_index` and `hybrid_degraded`.
