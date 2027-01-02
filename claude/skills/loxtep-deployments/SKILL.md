@@ -1,15 +1,13 @@
 ---
 name: loxtep-deployments
+version: 1.2.31
+scope: organization
 description:
   Use when the user wants to deploy a project or workflow to a runtime instance,
   check deployment status, list deployments, or inspect runtime mappings,
   including customer-VPC connector connections. Not the same as loxtep-workspace
   (provisioning) or data-workflows (authoring).
-metadata:
-  documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/claude/skills/loxtep-deployments/SKILL.md
 ---
-
-<!-- GENERATED FILE -- single source: loxtep/scripts/plugins-skills-generate-skills.mjs. From the loxtep root run `PLUGINS_SKILLS_ROOT=<plugins-skills> node scripts/sync-skills-to-plugins-skills.mjs` (or that generator with PLUGINS_SKILLS_ROOT set). Do not edit client copies; do not run sibling scripts/generate-skills.mjs. -->
 
 # Deployments (Customer MCP)
 
@@ -102,8 +100,8 @@ mismatch: [references/environment-key.md](references/environment-key.md).
    `instance_id`). Prefer this for a one-workflow change.
 3. `deploy_project` — deploy the whole project (first deploy, or several changed
    workflows). It deploys the current synced workspace. It does not create a
-   project snapshot. MCP does not send `version_id`.
-It snapshots the project. Which workflows it deploys is in [bus bot adoption](references/bus-bot-adoption.md).
+   project snapshot. MCP does not send `version_id`. Which workflows it deploys
+   is in [bus bot adoption](references/bus-bot-adoption.md).
 4. Poll the id this turn's deploy returned (rules below). `get_deployment`
    resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.
@@ -235,33 +233,7 @@ Every other pitfall: [references/pitfalls.md](references/pitfalls.md). Managed
 and self-hosted code bucket and workspace storage errors:
 [references/dedicated-instance-code-bucket.md](references/dedicated-instance-code-bucket.md).
 
-<!-- BEGIN loxtep skill-scope (skill-package-v1) -->
-
-## Agent-Scope Skill scope (`.loxtep/skills/loxtep-deployments.yaml`)
-
-Resource scope and operation permissions for this Agent-Scope Skill, conformant
-with the [`skill-package-v1`](https://loxtep.io/schemas/skill-package-v1.json)
-schema. Any resource type or operation not listed is **denied (fail-closed)**.
-Identifier lists are empty placeholders — fill them with the specific resources
-in your workspace. This declaration does not change the hosted MCP config
-(`mcp.loxtep.io`).
-
-```yaml
-# .loxtep/skills/loxtep-deployments.yaml
-# Conforms to https://loxtep.io/schemas/skill-package-v1.json
-# Fail-closed: this Agent-Scope Skill's facades are RBAC-governed and carry no data-mesh resource scope.
-name: loxtep-deployments
-description: Deployment lifecycle management — RBAC-governed; no data-mesh resource scope.
-scope:
-  data_products: []
-  connectors: []
-  workflows: []
-  domains: []
-  queues: []
-permissions: {}
-```
-
-<!-- END loxtep skill-scope (skill-package-v1) -->
+<!-- SCOPE_BLOCK -->
 
 ## Skill attribution (required)
 

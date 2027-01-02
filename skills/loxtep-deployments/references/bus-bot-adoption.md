@@ -42,16 +42,9 @@ for the target project, or when its workflow id is not in the workspace.
 `deploy_workflow` filters bots without `LOXTEP_WORKFLOW_ID` out of scope, so
 they do not count as unmanaged.
 
-A project deploy archives a bot of that project only when its workflow was not
-submitted, is not in the project's saved workflow catalog (deleted workflows do
-not count), was not adopted, and is not in the project workspace. The workflows
-this deploy submits are the project's entity index or, when that index is empty,
-the non-deleted design-time workflows catalog. Saved workflows left out of the
-deploy keep their bots, running or intentionally paused, and this deploy does
-not deploy them. A bot that is already paused and archived is left alone. The
-archive sets the bot paused and archived. Bots of other projects, and bots with
-no project or workflow id, are left unchanged.
-When you run `deploy_project`, it selects workflows from the project's entity index. If that index is empty, it selects all saved workflows that are not deleted. It then skips:
+When you run `deploy_project`, it selects workflows from the project's entity
+index. If that index is empty, it selects all saved workflows that are not
+deleted. It then skips:
 
 - A saved workflow with status `inactive` that the adoption scan did not find in
   the project workspace.
@@ -146,10 +139,10 @@ bot registration, or archive write in `deployWorkflow`. The message is
 detail. That function does not write a version or deployment row. The later
 archive step uses the bot ids from this read and does not scan again.
 
-On a project deploy, the workflow is stored with status `unchanged`, and the
-run stores that message once as `result.cron_inventory_error`. Text that
-contains `Observe proxy request failed` is kept over the generic scan text. The
-run closes `failed`. Poll the run id with REST
+On a project deploy, the workflow is stored with status `unchanged`, and the run
+stores that message once as `result.cron_inventory_error`. Text that contains
+`Observe proxy request failed` is kept over the generic scan text. The run
+closes `failed`. Poll the run id with REST
 `GET /workflows/deployments/{deployment_id}` or CLI
 `loxtep deployments get <run_id>`. `status` is `failed` and `error` is that one
 `GET /api/cron` message. Those workflows are omitted from `workflows_failed` and

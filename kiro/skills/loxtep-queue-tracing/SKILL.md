@@ -1,5 +1,6 @@
 ---
 name: loxtep-queue-tracing
+version: 1.0.0
 description:
   Trace rstreams bots and queues for deployment or data-flow failures. Use when
   debugging stuck workflows, missing events, bot checkpoints, or Observe/botmon
@@ -7,11 +8,7 @@ description:
   the platform event queues to see what actually happened. Combines
   loxtep_observe (read_queue_events) with knowledge of queue naming conventions.
   User story S7 extension. See docs/skills-user-stories.md.
-metadata:
-  documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/kiro/skills/loxtep-queue-tracing/SKILL.md
 ---
-
-<!-- GENERATED FILE -- single source: loxtep/scripts/plugins-skills-generate-skills.mjs. From the loxtep root run `PLUGINS_SKILLS_ROOT=<plugins-skills> node scripts/sync-skills-to-plugins-skills.mjs` (or that generator with PLUGINS_SKILLS_ROOT set). Do not edit client copies; do not run sibling scripts/generate-skills.mjs. -->
 
 # Queue tracing for debugging (Customer MCP)
 
@@ -399,7 +396,6 @@ the queue head. A token that jumps over unread time inside the bound stays
 that 503. Neither error is an empty finished window. Events already collected
 before that stop are returned with `scan_incomplete: true` and the resume
 cursors set. Pass `next_cursor` unchanged as the next `start`.
-With `end` set, the export stops at the requested end or the current queue head. Once `start` is at either bound, stop paging: the response is HTTP 200 with `range_complete` true and null `next`, `next_start`, and `next_cursor`, not 503. A queue head that is not a non-empty trimmed string is HTTP 502 `observe_queue_head_unreadable` (`Observe queue head is unreadable`). That 502 is in the handler source and is not asserted by the route's unit tests. An incomplete scan with nothing collected is HTTP 503 `scan_incomplete` while `start` is still inside both bounds.
 
 This route was checked against the handler and unit tests, not a live instance.
 Unverified against a running Observe bus.
