@@ -42,10 +42,15 @@ for the target project, or when its workflow id is not in the workspace.
 `deploy_workflow` filters bots without `LOXTEP_WORKFLOW_ID` out of scope, so
 they do not count as unmanaged.
 
-`deploy_project` still archives a bot of the project you are deploying when that
-workflow is neither in the project catalog nor adopted. The archive sets the bot
-paused and archived. Bots of other projects, and bots with no project or
-workflow id, are left unchanged.
+A project deploy archives a bot of that project only when its workflow was not
+submitted, is not in the project's saved workflow catalog (deleted workflows do
+not count), was not adopted, and is not in the project workspace. The workflows
+this deploy submits are the project's entity index or, when that index is empty,
+the non-deleted design-time workflows catalog. Saved workflows left out of the
+deploy keep their bots, running or intentionally paused, and this deploy does
+not deploy them. A bot that is already paused and archived is left alone. The
+archive sets the bot paused and archived. Bots of other projects, and bots with
+no project or workflow id, are left unchanged.
 
 If the project catalog has no workflows, the project deploy still records
 adopted workflows and archives nothing. The run finishes with reason
