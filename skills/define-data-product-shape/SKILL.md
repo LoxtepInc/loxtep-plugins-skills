@@ -300,7 +300,9 @@ relationships the question needs.
 
 Call `loxtep_query` with operation `search_catalog` and that question before
 proposing a new field. Read `discovery.matched_fields` (full path and
-definition), `discovery.matched_terms`, `discovery.explanation`,
+definition), `discovery.matched_terms`, `discovery.matched_metrics`
+(`metric_definition_id`, `name`, `display_name`, `match_kinds`; attached active
+metrics the question names; absent when none), `discovery.explanation`,
 `discovery.answerability`, `discovery_index`, and `hybrid_degraded`.
 `discovery.sql_declared` is true only when SQL is declared.
 
