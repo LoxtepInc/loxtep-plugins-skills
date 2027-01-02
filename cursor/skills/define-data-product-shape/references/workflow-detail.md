@@ -5,9 +5,10 @@
 Load this when a definition call is refused or returns a field you do not
 recognize: `malformed_schema`, `schema_document_disagreement`,
 `unrecognized_constraint`, `insufficient_constraint`, `primary_key_changed`,
-`stale_proposal`, `apply_failed`, `storage_key_conflict`,
-`glossary_bindings_not_effective`, `ambiguous_workspace_bind`, `unknown_fields`,
-or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
+`corrected_shape_required`, `shape_requirement_mismatch`, `stale_proposal`,
+`apply_failed`, `storage_key_conflict`, `glossary_bindings_not_effective`,
+`ambiguous_workspace_bind`, `unknown_fields`, or `field_control_change` /
+`field_bindings` / `shape_document_repair` detail.
 
 ## Workflow
 
@@ -71,10 +72,13 @@ or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
    another shape. If restoring would change the primary key, replay is refused
    with `primary_key_changed`
    (`Restore is refused because it would change the primary key. schema.key stays unchanged.`,
-   HTTP 409 on REST) and `schema.key` stays unchanged. A shape apply does not
-   include `field_bindings`. It does not return `field_control_change`. Apply
-   writes the `after` lists onto `schema.pii_fields`, `schema.sensitive_fields`,
-   `schema.field_controls`, and `governance.pii_fields`.
+   HTTP 409 on REST) and `schema.key` stays unchanged. That write does not read
+   definition status and does not return `corrected_shape_required`. Status
+   offers the restore only when the checks in step 9 pass. A shape apply does
+   not include `field_bindings`. It does not return `field_control_change`.
+   Apply writes the `after` lists onto `schema.pii_fields`,
+   `schema.sensitive_fields`, `schema.field_controls`, and
+   `governance.pii_fields`.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings. Semantic bindings do not write `schema.key`. Map
    each field with its full Shape path. Leaves are `patch_context.account_key`
@@ -124,11 +128,12 @@ or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
    `field_bindings` throws `apply_failed`. Shape replay restores the accepted
    schema document and PII flags in place on the same `schema_version_id` when
    the primary key is unchanged, then syncs the catalog snapshot. It does not
-   add `field_bindings`. If restoring would change the primary key, replay is
-   refused with `primary_key_changed` (HTTP 409 on REST) and `schema.key` stays
-   unchanged. POST `/semantic-layer/product-definition` with `"action": "apply"`
-   returns the same apply object in `data`. Approve and get do not add
-   `field_bindings`.
+   add `field_bindings`. That write does not read definition status and does not
+   return `corrected_shape_required`. If restoring would change the primary key,
+   replay is refused with `primary_key_changed` (HTTP 409 on REST) and
+   `schema.key` stays unchanged. POST `/semantic-layer/product-definition` with
+   `"action": "apply"` returns the same apply object in `data`. Approve and get
+   do not add `field_bindings`.
 9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
    `effective_glossary`. On `effective_shape.fields`, `required` and `nullable`
    are set only for names in `definition.properties`. `required` is true when
@@ -141,16 +146,53 @@ or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
    marked `is_primary_key`. `storage_key_present` means Iceberg can use the
    catalog snapshot. Status also returns `shape_document_repair`: `null` or
    `{ code: 'applied_shape_document_restore' | 'primary_key_changed', schema_version_id, semantic_proposal_id, tool: 'apply_definition_proposal' | null, effect }`.
-   When `code` is `applied_shape_document_restore`, `tool` is
-   `apply_definition_proposal`, `blockers` includes
-   `{ code: 'applied_shape_document_restore', message: shape_document_repair.effect }`,
-   and `permitted_next_actions` includes `apply_definition_proposal`. When
-   `code` is `primary_key_changed`, `tool` is `null` and `effect` is
+   The same object is on
+   `GET /semantic-layer/product-definition?data_product_id=`. Status walks
+   accepted `product_shape` proposals newest `created_at` first, then
+   `semantic_proposal_id` ascending, among the proposals already loaded (default
+   100). A candidate whose document and privacy flags already match the stored
+   version is skipped. `applied_shape_document_restore` is offered only when the
+   candidate is applied on the same schema version, keeps the primary key,
+   supplies the missing required fields, and still privacy-tags every protected
+   name. Protected names are applied-shape fields with `is_pii`, `pii_tagged`,
+   or a non-empty `pii_classification`; names in the catalog
+   `field_controls.redacted_fields`; and fields tagged the same way on a later
+   accepted shape for that version (a greater `created_at`). A candidate with no
+   `created_at` gets none of those later names. The candidate must privacy-tag
+   the protected names. The check does not compare the candidate's own
+   `redacted_fields` list. When the applied shape has requirement mismatches, a
+   missing or empty `properties` object does not supply the required fields, and
+   a document that still mismatches does not either. Only
+   `ShapeRequirementMismatchError` means the document does not repair the
+   fields. Any other error propagates; `documentRepairsRequiredFields` rethrows
+   it. Status does not collect those mismatches for format `avro` or `protobuf`,
+   so an empty `properties` object does not by itself block a restore there. A
+   document that drops a protected name is not a restore. The first candidate
+   that would change the primary key stops the walk: `code` is
+   `primary_key_changed`, `tool` is `null`, blocker `corrected_shape_required`
+   is not set, and `effect` is
    `Restore is refused because it would change the primary key. schema.key stays unchanged.`
-   Status also returns `unrecognized_constraints` (`path`, `keyword`,
-   `spec_keyword`) when the applied shape uses a snake_case JSON Schema keyword
-   such as `additional_properties`. That is blocker `unrecognized_constraint`.
-   Fix the spelling on that version with
+   If the walk ends with no offer after at least one candidate failed the
+   required-field or privacy check, `shape_document_repair` is `null`, that
+   proposal id is not named, and `blockers` includes `corrected_shape_required`
+   with message
+   `A new corrected Shape is required. An accepted document can be restored only when it supplies the missing required fields and keeps the approved privacy tags and redactions.`
+   That refusal does not add `apply_definition_proposal` to
+   `permitted_next_actions`. Pending proposals, or a storage blocker, can still
+   add that action on their own. Blocker `shape_requirement_mismatch` is added
+   only when the applied shape has requirement mismatches, so a privacy-only
+   failure can be `corrected_shape_required` without
+   `shape_requirement_mismatch`. When `code` is
+   `applied_shape_document_restore`, `tool` is `apply_definition_proposal`,
+   `blockers` includes
+   `{ code: 'applied_shape_document_restore', message: shape_document_repair.effect }`,
+   and `permitted_next_actions` includes `apply_definition_proposal`. Calling
+   apply on a proposal status did not offer still follows step 6 and does not
+   return `corrected_shape_required`. Status also returns
+   `unrecognized_constraints` (`path`, `keyword`, `spec_keyword`) when the
+   applied shape uses a snake_case JSON Schema keyword such as
+   `additional_properties`. That is blocker `unrecognized_constraint`. Fix the
+   spelling on that version with
    `PUT /semantic-layer/schemas/{schema_id}/versions/{schema_version_id}`: send
    only `definition`, correct every misspelling at once, and change nothing
    else. The version id stays. Status also returns `insufficient_constraints`
