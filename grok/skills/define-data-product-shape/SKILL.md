@@ -95,7 +95,8 @@ separate.
    `shape_document_repair` offers `applied_shape_document_restore` only when the
    document supplies the missing required fields and keeps protected privacy
    tags and catalog redactions. Otherwise status sets blocker
-   `corrected_shape_required` and does not name that proposal. Detail is in
+   `corrected_shape_required` and does not name that proposal. A primary-key
+   change remains `primary_key_changed`. Detail is in
    [references/workflow-detail.md](references/workflow-detail.md).
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings, and semantic bindings do not write `schema.key`.
@@ -111,16 +112,18 @@ separate.
 9. `get_definition_status`. Read `stores`, `blockers`, `readiness_checks`, and
    `effective_glossary`. `identifier_present` means the applied shape marked
    `is_primary_key`; `storage_key_present` means Iceberg can use the catalog
-   snapshot. Offer `apply_definition_proposal` for an accepted shape only when
-   `shape_document_repair.code` is `applied_shape_document_restore`. When the
-   accepted document cannot supply missing required fields, or drops a protected
-   privacy tag or catalog redaction, `shape_document_repair` is `null` and
-   `blockers` includes `corrected_shape_required`. Submit a new corrected Shape.
-   A privacy-only failure can be that blocker without
-   `shape_requirement_mismatch`. Pending proposals or a storage blocker can
-   still list `apply_definition_proposal` for a different reason. Do not submit
-   another shape for a missing `schema.key`. Resume with `list_runs` and the
-   stored procedure context instead of repeating completed steps.
+   snapshot. Offer `apply_definition_proposal` to restore an accepted document
+   only when `shape_document_repair.code` is `applied_shape_document_restore`.
+   `catalog_refresh` for a storage blocker can also offer
+   `apply_definition_proposal` on an accepted shape. When the accepted document
+   cannot supply missing required fields, or drops a protected privacy tag or
+   catalog redaction, `shape_document_repair` is `null` and `blockers` includes
+   `corrected_shape_required`. Submit a new corrected Shape. A privacy-only
+   failure can be that blocker without `shape_requirement_mismatch`. Pending
+   proposals or a storage blocker can still list `apply_definition_proposal` for
+   a different reason. Do not submit another shape for a missing `schema.key`.
+   Resume with `list_runs` and the stored procedure context instead of repeating
+   completed steps.
 
 `list_definition_proposals` and `submit_semantic_bindings_proposal` take
 optional `project_id` and `instance_id`; send both or neither.
