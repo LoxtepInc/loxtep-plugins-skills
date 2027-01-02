@@ -162,9 +162,13 @@ list in SKILL.md does not cover it (instance selection, `ambiguous_instance`,
   production releases or when multiple workflows changed (it creates a full
   project snapshot for rollback). `deploy_workflow` does **not** create a
   project snapshot — call `create_snapshot` first if you need a restore point.
-- **`deploy_workflow` requires `workflow_id`** — Unlike `deploy_project` which
-  deploys all workflows in the project, `deploy_workflow` targets exactly one.
-  Pass all three: `project_id`, `workflow_id`, `instance_id`.
+- **`deploy_workflow` requires `workflow_id`** — `deploy_project` submits the
+  project's candidate workflows, then leaves out an inactive catalog workflow
+  the workspace scan did not find. When the entity index supplied the
+  candidates, it also leaves out an index id in neither the non-deleted catalog
+  nor that scan. `deploy_workflow` targets exactly one. Pass `project_id`,
+  `workflow_id`, and `instance_id`. See **`loxtep-deployments`**, bus bot
+  adoption. From the handler. Unverified.
 - **`save_workflow_bundle` is the preferred agent authoring path** — compose
   full JSON, `dry_run: true` first, then persist. Do not use sequential
   `patch_workflow_graph` for new flows. A complete connection file (non-empty

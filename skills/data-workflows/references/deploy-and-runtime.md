@@ -39,6 +39,11 @@ Pass the instance you are deploying to as `instance_id`. See
 | After changing multiple workflows | `deploy_project`                                            | Ensures all changes deploy together with a consistent snapshot.                                                                                                                                                                  |
 | Redeploying after a graph change  | `deploy_workflow`                                           | Quick redeploy of just the affected workflow.                                                                                                                                                                                    |
 
+`deploy_project` submits the candidate set in **`loxtep-deployments`**, bus bot
+adoption. An inactive catalog workflow the workspace scan did not find is left
+out. An active candidate is still submitted when that scan did not name it. From
+the handler. Unverified.
+
 **Example — deploy_project (full project):**
 
 ```json
