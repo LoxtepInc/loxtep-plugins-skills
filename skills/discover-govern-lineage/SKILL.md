@@ -97,9 +97,11 @@ In lineage views:
   “feeder → consumer”; that breaks Ready promotion lineage and cache
   `upstream_count` for these types. Other relationship types use data-flow
   feeder → consumer.
-- **`get_lineage_impact`** returns **downstream** impact only. For upstream /
-  Ready lineage, use `get_data_product.lineage.upstream_count` or
-  `graph_traversal` with `direction: both`.
+- **`get_lineage_impact`** returns **downstream** impact only. Pass the
+  registration id for the environment you care about; deploy-recorded edges
+  live on each environment's registration. For upstream / Ready lineage, use
+  `get_data_product.lineage.upstream_count` or `graph_traversal` with
+  `direction: both`.
 
 <!-- SCOPE_BLOCK -->
 
