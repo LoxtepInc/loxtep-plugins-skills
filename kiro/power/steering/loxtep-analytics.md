@@ -210,7 +210,9 @@ Fields that may appear on the result (only these exist on
 `iceberg_health_status` alone), `iceberg_health_status`,
 `iceberg_health_reason`, `files_read`, `files_expected`, `engine` (`duckdb` |
 `snowflake` | `databricks`), `sampled`, `applied_caps` (`row_limit`,
-`byte_limit`).
+`byte_limit`), `snapshot_id` (`number | null` — set on `completed` or `partial`
+for a snapshot pin or a query of exactly one managed Iceberg table; `null` when
+that table has no current snapshot; omitted otherwise).
 
 ### Maintainer notes
 
@@ -354,9 +356,16 @@ following as a live transcript.
   (default 60s); OOM text contains `memory limit exceeded`. Failed `data`
   includes `error_code` from `classifyWarehouseError` (same mapping as HTTP
   execute: `query_timeout` / `query_error` / `query_cancelled` /
-  `configuration_error` / `connection_busy`). `connection_busy` is retryable:
-  the failed `data` also carries `retry_after_ms`, the milliseconds to wait
-  before running the same query again. Do not describe an OOM as a timeout.
+  `configuration_error` / `connection_busy` / `invalid_snapshot`).
+  `connection_busy` is retryable: the failed `data` also carries
+  `retry_after_ms`, the milliseconds to wait before running the same query
+  again. Do not describe an OOM as a timeout. A managed Iceberg query accepts
+  one `AT (VERSION => <snapshot_id>)` whose id is a listed snapshot. Success
+  `data.snapshot_id` is that pin, or the current snapshot when the query names
+  exactly one managed table (`null` when it has none). It is omitted when that
+  lookup fails, for any other query, and on failure. A rejected pin sets failed
+  `data.error_code` and `data.error_type` to `invalid_snapshot`. Application SQL
+  rejects pins. `@loxtep/sdk` `query_receipt` does not copy `snapshot_id`.
 - **`get_query_results` vs `partial`** — today a `partial` poll looks pending.
   Trust `execute_query`'s `data.status` until they match.
 - Large result sets — use limits / pagination per platform.
