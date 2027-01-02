@@ -1,6 +1,5 @@
 ---
 name: loxtep-queue-tracing
-version: 1.0.0
 description:
   Trace rstreams bots and queues for deployment or data-flow failures. Use when
   debugging stuck workflows, missing events, bot checkpoints, or Observe/botmon
@@ -8,7 +7,11 @@ description:
   the platform event queues to see what actually happened. Combines
   loxtep_observe (read_queue_events) with knowledge of queue naming conventions.
   User story S7 extension. See docs/skills-user-stories.md.
+metadata:
+  documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/kiro/skills/loxtep-queue-tracing/SKILL.md
 ---
+
+<!-- GENERATED FILE -- single source: loxtep/scripts/plugins-skills-generate-skills.mjs. From the loxtep root run `PLUGINS_SKILLS_ROOT=<plugins-skills> node scripts/sync-skills-to-plugins-skills.mjs` (or that generator with PLUGINS_SKILLS_ROOT set). Do not edit client copies; do not run sibling scripts/generate-skills.mjs. -->
 
 # Queue tracing for debugging (Customer MCP)
 
