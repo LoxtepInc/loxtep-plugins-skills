@@ -42,8 +42,9 @@ must not be tested in the connectors API Lambda.
    whose name contains `connectors-private-512` (private) or `connectors-`
    (public shared tiers). Permission: `instances:read`.
 5. After a workflow is deployed: `loxtep_build` → `get_runtime_mapping`
-   (`project_id`, optional `workflow_id`) — connection containers and bot/queue
-   IDs. See **`loxtep-deployments`**.
+   (`project_id`, optional `workflow_id`, optional `instance_id` for the
+   instance you deployed to) — connection containers and bot/queue IDs. See
+   **`loxtep-deployments`**.
 
 Missing networking / permissions / deploy prerequisites:
 

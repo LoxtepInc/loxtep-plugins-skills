@@ -38,19 +38,19 @@ Load this when a deployment stays `pending` / `in_progress`, fails with
   `loxtep deployments get`), REST `GET /workflows/deployments` (list), MCP
   `loxtep_observe` `get_deployment` and `list_deployments`, and MCP
   `loxtep_build` `get_runtime_mapping` (the latest deployment row for that
-  workflow only, `updated_at` descending) mark an accepted `pending` or
-  `in_progress` row that has no valid `deployment.started_at`, and whose
-  `deployment.requested_at` (else `created_at`) is at least 15 minutes old, as
-  `failed`. The row is persisted. `deployment.failure_reason` is
-  `never_started_pending`, `deployment.failed_at` is set, and `errors[]` gains
-  the never-started message: make sure the
-  `process-workflow-deployment-requested` bot is running and unpaused on the
-  platform bus, confirm the requested queue is draining, then resubmit. The read
-  returns that failed row. `get_deployment` and both REST reads include the
-  updated deployment payload. `list_deployments` items return `status` `failed`;
-  `failure_reason` stays on the stored deployment payload. `get_runtime_mapping`
-  then returns an error that the deploy failed and includes that error text. It
-  does not return a runtime mapping. A LeoCron bot
+  workflow on the selected instance, or across instances when none is selected,
+  `updated_at` descending) mark an accepted `pending` or `in_progress` row that
+  has no valid `deployment.started_at`, and whose `deployment.requested_at`
+  (else `created_at`) is at least 15 minutes old, as `failed`. The row is
+  persisted. `deployment.failure_reason` is `never_started_pending`,
+  `deployment.failed_at` is set, and `errors[]` gains the never-started message:
+  make sure the `process-workflow-deployment-requested` bot is running and
+  unpaused on the platform bus, confirm the requested queue is draining, then
+  resubmit. The read returns that failed row. `get_deployment` and both REST
+  reads include the updated deployment payload. `list_deployments` items return
+  `status` `failed`; `failure_reason` stays on the stored deployment payload.
+  `get_runtime_mapping` then returns an error that the deploy failed and
+  includes that error text. It does not return a runtime mapping. A LeoCron bot
   (`sweep-never-started-deployments`, every 5 minutes) also marks those stale
   rows without a poll. Poll paths still apply the same check on read. REST
   `GET /workflows/deployments` and MCP `list_deployments` check every `pending`
