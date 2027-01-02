@@ -68,10 +68,11 @@ metadata:
    `loxtep approvals`
 6. Apply — `promote_data_product` with `target_tier: silver` (→ In Progress) or
    `gold` (→ Ready), **once**. It only queues (`status: queued`) and records
-   `metadata.promotion_request` on the product. While that request is in flight,
-   `get_journey_state` waits on `runtime` (`PROMOTION_QUEUED`); after 15 minutes
-   with no tier change and no rejection it waits on a person
-   (`PROMOTION_STALLED`: report it). Never promote again while it is queued.
+   `metadata.promotion_request` on the product. The tool message says the
+   promotion is queued. While that request is in flight, `get_journey_state`
+   waits on `runtime` (`PROMOTION_QUEUED`); after 15 minutes with no tier change
+   and no rejection it waits on a person (`PROMOTION_STALLED`: report it). Never
+   promote again while it is queued.
 7. Confirm — poll `get_data_product` (read-only) and verify **`medallion`** is
    `silver` or `gold` (not that `status` changed). A rejection is an active
    promotion alert (`PROMOTION_REJECTED`); a person clears its cause
@@ -137,7 +138,7 @@ metadata:
   message contains `must be` or `Expected `. A REST 503
   `Graph service temporarily unavailable` is `error_class` `unavailable`
   (tools/call HTTP 503). `promote_data_product` REST 422 (prerequisites not met)
-  stays a tool success with diagnostics and no `error_class`. Missing or null
+  is a failed tool result with `error_class` `validation`. Missing or null
   `semantic_metrics`, or missing ids, still means no attached metrics.
 
 - `get_definition_status` `identifier_present` means the applied shape marked
@@ -196,8 +197,12 @@ metadata:
   named override can't be used, or when In Progress catalog registration fails.
   A different `requested_at` is a different request.
 - Ready gate `lineage-exists` needs an active catalog edge. Deploying a workflow
-  with upstream wiring records it (`derives_from`: `source_id` = this product,
-  `target_id` = upstream; a connection uses `produces`). Writing JSON into
+  with upstream wiring writes the edge (`derives_from`: `source_id` = the derived
+  registration, `target_id` = the upstream registration; a connection uses
+  `produces`) on the product's registration in the deployment instance's
+  environment. That registration is the same id when the environment matches,
+  and the sibling id after a cross-environment deploy. Check readiness and
+  lineage on that registration. Writing JSON into
   `update_data_product.lineage` does **not** satisfy the gate. When readiness
   names a missing edge (source type, source id, relationship, and data product),
   redeploy that workflow or run the catalog-lineage-backfill migration. When a
