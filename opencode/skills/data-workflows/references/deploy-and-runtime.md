@@ -43,8 +43,9 @@ Pass the instance you are deploying to as `instance_id`. See
 
 Which workflows `deploy_project` deploys is in **`loxtep-deployments`**, bus bot
 adoption. It leaves out an inactive saved workflow the workspace scan did not
-find. A workflow it selected is still deployed when that scan did not find it
-and the workflow is not inactive. Unverified.
+find. It also skips an entity-index workflow that is neither saved nor found by
+that scan. Active workflows are still submitted when the scan did not find them.
+Unverified.
 
 **Example — deploy_project (full project):**
 

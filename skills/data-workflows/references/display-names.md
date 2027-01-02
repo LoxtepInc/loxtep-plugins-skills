@@ -23,10 +23,10 @@ Required path:
 2. `loxtep lint --workflow <workflow_id>`
 3. `loxtep push --workflow-id <workflow_id>`
 4. `loxtep_build` → `deploy_workflow` with that `project_id`, `workflow_id`, and
-   `instance_id`. `loxtep deploy` redeploys every workflow in the project.
-   `deploy_project` leaves out an inactive saved workflow the workspace scan did
-   not find. See **`loxtep-deployments`**, bus bot adoption. Do not use either
-   to rename one flow. Unverified.
+   `instance_id`. `loxtep deploy` and `deploy_project` deploy at project level
+   and skip inactive saved workflows that the workspace scan did not find. See
+   **`loxtep-deployments`**, bus bot adoption. Do not use either to rename one
+   flow. Unverified.
 5. Read back design-time names from the files (`get_workflow`,
    `get_data_product`) and runtime ids from `get_runtime_mapping` (`bot_ids`,
    `queue_ids`, `deployment_bindings`). A runtime label that is not in the
