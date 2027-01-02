@@ -247,11 +247,22 @@ or coerce an empty date to `1970-01-01` / unix 0.
    `derives_from` lineage from the sink to each pinned input.
 2. Template: https://github.com/LoxtepInc/loxtep-project-template
    (`templates/workflows/sql-query-enrichment/`).
-3. Sink is a normal queue-backed data product. Deploy binds the queue only.
-   Iceberg is a separate enable: `loxtep_observe` → `enable_iceberg_table` with
-   `_metadata.skill_name: "data-workflows"` after the storage identity is set
-   (`schema.key` / `is_primary_key`). Omit `backfill_from` to skip history
-   replay. Do not `POST …/iceberg`. Writers skip until config sync succeeds.
+3. Sink is a saved data product in the same project. On `deploy_workflow`, when
+   that sink has no runtime queue and no queryable warehouse table yet, deploy
+   creates the catalog row and the runtime sink queue, enables Iceberg from the
+   saved product schema and the target instance, then registers the query
+   trigger. Do not call `enable_iceberg_table` or create the sink table before
+   that first deploy. When the saved schema has no fields, top-level fields come
+   from `schema.targetSchema.properties`. Nested object and array properties are
+   skipped, and so are properties with no string type. If that yields no fields,
+   Iceberg is not enabled and deploy continues. An unknown sink id is still
+   refused
+   (`sql_materialize sink <id> is not a queryable table in the warehouse catalog`).
+   A sink that is already Iceberg-enabled is not enabled again. A failed enable
+   fails the deploy with
+   `Iceberg enable for query trigger sink <id> stopped: <reason>` and does not
+   retry or poll. These skips do not fail the deploy:
+   `duckdb_table_not_iceberg`, `warehouse_primary_sink`, `already_queryable`.
 4. **`save_workflow_bundle`** → **`deploy_workflow`** (registers query_trigger
    producer, not shared `transformers-*`). Enable Iceberg on each source you
    will scan before running the query. Existing query-trigger workflows must be
