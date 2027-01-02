@@ -1,5 +1,6 @@
 ---
 name: loxtep-queue-tracing
+version: 1.0.0
 description:
   Trace rstreams bots and queues for deployment or data-flow failures. Use when
   debugging stuck workflows, missing events, bot checkpoints, or Observe/botmon
@@ -7,11 +8,7 @@ description:
   the platform event queues to see what actually happened. Combines
   loxtep_observe (read_queue_events) with knowledge of queue naming conventions.
   User story S7 extension. See docs/skills-user-stories.md.
-metadata:
-  documentation: https://github.com/LoxtepInc/loxtep-plugins-skills/blob/main/antigravity/skills/loxtep-queue-tracing/SKILL.md
 ---
-
-<!-- GENERATED FILE -- single source: loxtep/scripts/plugins-skills-generate-skills.mjs. From the loxtep root run `PLUGINS_SKILLS_ROOT=<plugins-skills> node scripts/sync-skills-to-plugins-skills.mjs` (or that generator with PLUGINS_SKILLS_ROOT set). Do not edit client copies; do not run sibling scripts/generate-skills.mjs. -->
 
 # Queue tracing for debugging (Customer MCP)
 
@@ -362,26 +359,43 @@ not live captures.
 
 ## Ranged trace events
 
-`GET /app/observe/trace/{queue_id}/events` is a separate read from
-`read_queue_events`.
+To export queue events, call `GET /app/observe/trace/{queue_id}/events`. This is
+a separate read from `read_queue_events`.
 
-With `end` omitted, the route returns one Observe search page. Omitted `start`
-uses the default search window. `start=0` is the start of the queue.
+Leave both `start` and `end` off when you want the raw Observe search page for
+the default window. That body shape is unchanged.
 
-With both `start` and `end`, the body is `events`, `next`, `next_start`,
-`next_cursor`, `scan_incomplete`, and `range_complete`. `next`, `next_start`,
-and `next_cursor` are the same exclusive resume cursor: the last eid plus a
-space. A finished range sets those three to `null` and `range_complete` to
-`true`.
+Set `start` when you want an export, with or without `end`. `start=0` is the
+start of the queue (`historySearchAnchorEid`). The 200 body is `events`, `next`,
+`next_start`, `next_cursor`, `scan_incomplete`, and `range_complete`. `next`,
+`next_start`, and `next_cursor` are the same exclusive resume cursor: the last
+collected eid plus a space. A finished window sets those three to `null` and
+`range_complete` to `true`.
 
-`end` without `start` is HTTP 400 `start_required`. A malformed eid, or `end`
-before `start`, is HTTP 400 (`eid_path_timestamp_mismatch` or
-`range_end_before_start`) and does not call Observe. A page that is not an
-Observe search result is HTTP 502 `observe_search_shape_error`. A scan that
-stops with nothing collected is HTTP 503 `scan_incomplete`. Neither is an empty
-finished window. Events already collected before that stop are returned with
-`scan_incomplete: true` and the resume cursors set. Pass `next_cursor` unchanged
-as the next `start`.
+Omit `end` to read one Observe search page per request. Each request returns up
+to 100 events. When more remains, pass `next_cursor` back unchanged as the next
+`start`, including the trailing space. An open `start` also accepts timeline
+prefixes. The handler unit test uses `z/2026/09/22/17` as that open start. The
+eid-mismatch check does not run on an open start.
+
+`end` without `start` is HTTP 400 `start_required`. When `end` is set, a
+malformed eid, or `end` before `start`, is HTTP 400
+(`eid_path_timestamp_mismatch` or `range_end_before_start`) and does not call
+Observe. For `start=0`, the start compared with `end` is the history anchor, not
+`0`. Every bounded read (`end` is set) first reads the queue event settings,
+`GET /api/eventsettings/{queue}`. A bounded export completes with HTTP 200 when
+the scan reaches the requested end or the queue head, with `range_complete` true
+and null `next`, `next_start`, and `next_cursor`. A malformed `max_eid` returns
+HTTP 502 `observe_queue_head_unreadable` (`Observe queue head is unreadable`). A
+failed eventsettings read that is not already a `WebError` returns
+`trace_events_upstream_failed`. The status is the downstream HTTP status when it
+is 400–599, otherwise 502. A page that is not an Observe search result is HTTP
+502 `observe_search_shape_error`. An incomplete scan with nothing collected is
+HTTP 503 `scan_incomplete` while the scan has not reached the requested end or
+the queue head. A token that jumps over unread time inside the bound stays
+that 503. Neither error is an empty finished window. Events already collected
+before that stop are returned with `scan_incomplete: true` and the resume
+cursors set. Pass `next_cursor` unchanged as the next `start`.
 
 This route was checked against the handler and unit tests, not a live instance.
 Unverified against a running Observe bus.
