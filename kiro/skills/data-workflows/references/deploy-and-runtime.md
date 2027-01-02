@@ -28,7 +28,7 @@ Pass the instance you are deploying to as `instance_id`. See
 | 2b   | Deploy single workflow           | `loxtep_build`     | `deploy_workflow`     | `project_id`, `workflow_id`, `instance_id`                                                                                                                                  |
 | 3a   | Poll a workflow deployment       | `loxtep_observe`   | `get_deployment`      | `deployment_id` from `deploy_workflow`                                                                                                                                      |
 | 3b   | Poll a project run id            | REST or CLI        | —                     | `deployment_id` from `deploy_project` only when it is a run id. MCP `get_deployment` resolves an existing `deployments` row returned by `deploy_project`, but not a run id. |
-| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`                                                                                                                                                 |
+| 4    | Resolve queues                   | `loxtep_build`     | `get_runtime_mapping` | `workflow_id`, `project_id`, optional `instance_id` (the instance you deployed to)                                                                                          |
 | 5    | Archive (decommission) when done | `loxtep_build`     | `archive_workflow`    | `project_id`, `workflow_id`, optional `instance_id`, `force`                                                                                                                |
 
 **Choosing `deploy_project` vs `deploy_workflow`:**
@@ -117,7 +117,8 @@ a verified revision.
 agent must resolve the runtime configuration so the SDK client knows which bot
 and queue to target:
 
-1. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id`
+1. `loxtep_build` → `get_runtime_mapping` with `workflow_id`, `project_id`, and
+   the `instance_id` you deployed to
 2. From the response, identify the **connection entity's container** (match by
    `entity_id`)
 3. Extract the `bot_ids[0]` (the deployed bot) and `queue_ids` (input queue) for
@@ -187,8 +188,9 @@ and queue to target:
    and does not fail stale never-started rows. A pending or in_progress
    deployment of the same workflow on another instance does not block.
 
-5. `loxtep_build` → `get_runtime_mapping` with `workflow_id` + `project_id` —
-   returns the deployed bot ID and queue names
+5. `loxtep_build` → `get_runtime_mapping` with `workflow_id`, `project_id`, and
+   the `instance_id` you deployed to — returns the deployed bot ID and queue
+   names. The response `instance_id` says which instance the mapping came from.
 6. Use the **`loxtep-sdk`** Agent-Scope Skill to bootstrap the SDK client with
    the resolved `bot_id` and queue, then write events via the stream bus
 7. After the first batch, call `get_quality_score` and confirm at least one

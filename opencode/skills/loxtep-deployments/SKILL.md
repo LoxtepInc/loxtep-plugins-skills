@@ -105,6 +105,11 @@ mismatch: [references/environment-key.md](references/environment-key.md).
 4. Poll the id this turn's deploy returned (rules below). `get_deployment`
    resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.
+   Pass the `instance_id` you deployed to (otherwise the session bind instance
+   is used; with neither, the latest deployment across all instances can be
+   returned). The response `instance_id` says which instance the mapping came
+   from: the deployment's instance, or the selected catalog scope, or null for
+   an unpinned catalog read. A missing mapping names that instance.
 
 Deploys scan the instance's existing bots and adopt in-scope ones. If a deploy
 reports `unmanaged_bots` or fails during that scan, read
@@ -143,7 +148,7 @@ not reverse persisted schema or data changes.
 | `loxtep_build`   | `deploy_workflow`     | project      | `project_id`, `instance_id`, `workflow_id` | `force_redeploy`, `skip_validation`, `expected_workspace_revision` |
 | `loxtep_observe` | `list_deployments`    | organization | — (live status: pass `instance_id`)        | `project_id`, `instance_id`, `workflow_id`, `status`               |
 | `loxtep_observe` | `get_deployment`      | organization | `deployment_id`                            | —                                                                  |
-| `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`                                                      |
+| `loxtep_build`   | `get_runtime_mapping` | project      | `project_id`                               | `workflow_id`, `instance_id`                                       |
 
 ## MCP mapping
 
@@ -153,7 +158,7 @@ not reverse persisted schema or data changes.
 | Deploy project  | `loxtep_build`   | `deploy_project`      | project      | Deploys all workflows in the project                                                                                            |
 | Deploy workflow | `loxtep_build`   | `deploy_workflow`     | project      | Single workflow; pin with `expected_workspace_revision` from `get_workflow_graph`; `skip_validation` bypasses pre-deploy checks |
 | Get status      | `loxtep_observe` | `get_deployment`      | organization | Returns status, timestamps, errors                                                                                              |
-| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Shows how project resources map to runtime                                                                                      |
+| Runtime mapping | `loxtep_build`   | `get_runtime_mapping` | project      | Pass the `instance_id` you deployed to. Response `instance_id` is that deployment's instance, the catalog scope, or null.       |
 
 ## Deployment status polling rules
 
