@@ -23,9 +23,7 @@ names are `name`. Output and error queue labels are `output_queue_display_name`
 and `error_queue_display_name` on the owning node. Change them with edit →
 `loxtep lint --workflow <id>` → `loxtep push --workflow-id <id>` →
 `deploy_workflow` for that workflow → read back the files and
-`get_runtime_mapping`. `loxtep deploy` submits the project's candidate
-workflows, including an active workflow the workspace scan did not name. An
-inactive catalog workflow that scan did not find is left out. Do not rename
+`get_runtime_mapping`. `loxtep deploy` deploys the whole project. Do not rename
 through `update_workflow`, `update_data_product`, or Observe event-settings. If
 the platform build does not accept or apply a declared queue label, stop and
 submit that with **`report-product-issue`**. See **`data-workflows`**.

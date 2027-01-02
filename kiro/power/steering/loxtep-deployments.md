@@ -90,8 +90,8 @@ mismatch: [references/environment-key.md](references/environment-key.md).
 2. `deploy_workflow` — deploy one workflow (`project_id`, `workflow_id`,
    `instance_id`). Prefer this for a one-workflow change.
 3. `deploy_project` — first deploy, or several changed workflows. It snapshots
-   the project. Which workflows it submits is in
-   [references/bus-bot-adoption.md](references/bus-bot-adoption.md).
+   the project. Which workflows it deploys is in
+   [bus bot adoption](references/bus-bot-adoption.md).
 4. Poll the id this turn's deploy returned (rules below). `get_deployment`
    resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.

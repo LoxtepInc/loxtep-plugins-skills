@@ -42,33 +42,31 @@ for the target project, or when its workflow id is not in the workspace.
 `deploy_workflow` filters bots without `LOXTEP_WORKFLOW_ID` out of scope, so
 they do not count as unmanaged.
 
-A project deploy archives a bot of that project only when its workflow was not
-submitted, is not in the project's saved workflow catalog (deleted workflows do
-not count), was not adopted, and is not in the project workspace. Candidates are
-that project's entity-index workflow ids. When the index is empty, candidates
-are the non-deleted design-time workflows catalog. Before fan-out, drop a
-catalog workflow whose status is `inactive` when the workspace scan did not
-include it. When the index supplied the candidates, also drop an index id that
-is in neither that catalog nor the scan. Submit the ids that remain. Each
-remaining id gets a workflow deploy. A candidate with any other catalog status,
-including `active`, is submitted when the scan did not name it. An `inactive`
-candidate the scan did include is submitted. The archive live set is every
-non-deleted catalog id, adopted bus workflows for this project, workspace ids
-from the scan, and the ids submitted after that filter. A dropped inactive
-catalog workflow stays in the live set, so this deploy leaves its bots as they
-are, running or paused. An index id in neither the catalog nor the workspace is
-outside the live set. When at least one workflow is submitted, that archive can
-pause and archive its bots. A bot that is already paused and archived is left
-alone. The archive sets the bot paused and archived. Bots of other projects, and
-bots with no project or workflow id, are left unchanged. From the handler and
-its unit tests. Not run live. Unverified.
+When you run `deploy_project`, it selects workflows from the project's entity
+index. If that index is empty, it selects all saved workflows that are not
+deleted. It then skips:
 
-When no workflow remains to submit, the project deploy still records adopted
-workflows and archives nothing. That is an empty catalog, and a candidate list
-this filter drops entirely. The run finishes with reason `no_workflows`.
-`get_deployment` on that project run reports status `failed` and `error`
-`no_workflows`. Adopted rows can still appear in `list_deployments` with status
-`deployed`.
+- A saved workflow with status `inactive` that the adoption scan did not find in
+  the project workspace.
+- An entity-index workflow that is neither saved (non-deleted) nor found by that
+  scan.
+
+Skipped workflows get no workflow deploy. The deploy still submits active
+workflows that the scan did not find.
+
+A project deploy preserves a bot if its workflow was submitted, is saved (not
+deleted), was adopted, or is in the project workspace. This includes all saved
+workflows the deploy leaves out, including skipped inactive workflows: their
+bots stay running or paused as before. It pauses and archives any other bot of
+that project, unless the bot is already paused and archived. Bots of other
+projects, and bots with no project or workflow id, are left unchanged.
+Unverified.
+
+If no workflow remains to deploy, including when every workflow was skipped or
+the project has none, the project deploy still records adopted workflows and
+archives nothing. The run finishes with reason `no_workflows`. `get_deployment`
+on that project run reports status `failed` and `error` `no_workflows`. Adopted
+rows can still appear in `list_deployments` with status `deployed`. Unverified.
 
 If the bot list cannot be read, a bot's settings are malformed, or the workspace
 read fails, the deploy fails and nothing is archived. On a project deploy run,
