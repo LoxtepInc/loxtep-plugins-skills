@@ -178,13 +178,14 @@ recognize: `malformed_schema`, `schema_document_disagreement`,
    the protected names. The check does not compare the candidate's own
    `redacted_fields` list. When the applied shape has requirement mismatches, a
    missing or empty `properties` object does not supply the required fields, and
-   a document that still mismatches does not either. Only
+   a document that still mismatches, or throws while that check runs, does not
+   either. Only
    `ShapeRequirementMismatchError` means the document does not repair the
    fields. Any other error propagates; `documentRepairsRequiredFields` rethrows
-   it. Status does not collect those mismatches for format `avro` or `protobuf`,
-   so an empty `properties` object does not by itself block a restore there. A
-   document that drops a protected name is not a restore. The first candidate
-   that would change the primary key stops the walk: `code` is
+   it. Status does not collect those mismatches for format `avro` or
+   `protobuf`, so an empty `properties` object does not by itself block a
+   restore there. A document that drops a protected name is not a restore. The
+   first candidate that would change the primary key stops the walk: `code` is
    `primary_key_changed`, `tool` is `null`, blocker `corrected_shape_required`
    is not set, and `effect` is
    `Restore is refused because it would change the primary key. schema.key stays unchanged.`

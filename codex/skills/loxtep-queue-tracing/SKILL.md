@@ -385,11 +385,18 @@ eid-mismatch check does not run on an open start.
 malformed eid, or `end` before `start`, is HTTP 400
 (`eid_path_timestamp_mismatch` or `range_end_before_start`) and does not call
 Observe. For `start=0`, the start compared with `end` is the history anchor, not
-`0`. A page that is not an Observe search result is HTTP 502
-`observe_search_shape_error`. An incomplete scan with nothing collected is HTTP
-503 `scan_incomplete`. Neither is an empty finished window. Events already
-collected before that stop are returned with `scan_incomplete: true` and the
-resume cursors set. Pass `next_cursor` unchanged as the next `start`.
+`0`. With `end` set, the export stops at the requested end or the current queue
+head. Once `start` is at either bound, stop paging: the response is HTTP 200
+with `range_complete` true and null `next`, `next_start`, and `next_cursor`,
+not 503. A queue head that is not a non-empty trimmed string is HTTP 502
+`observe_queue_head_unreadable` (`Observe queue head is unreadable`). That 502
+is in the handler source and is not asserted by the route's unit tests. A page
+that is not an Observe search result is HTTP 502 `observe_search_shape_error`.
+An incomplete scan with nothing collected is HTTP 503 `scan_incomplete` while
+`start` is still inside both bounds. A token that jumps over unread time inside
+the bound stays that 503. Neither error is an empty finished window. Events
+already collected before that stop are returned with `scan_incomplete: true` and
+the resume cursors set. Pass `next_cursor` unchanged as the next `start`.
 
 This route was checked against the handler and unit tests, not a live instance.
 Unverified against a running Observe bus.
