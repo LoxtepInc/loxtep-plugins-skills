@@ -70,9 +70,10 @@ calls.
 2. **Write** workflow bundle files locally under `workflows/{workflow_id}/`.
 3. **`get_entity_schemas`** with `pattern: "ingestion"` (or enrichment/export as
    needed).
-4. Compose / validate the **`files`** map from on-disk JSON. For every produced
-   data product with effective quality rules, include one
-   `quality-rules/{id}.json` node pointed at the product's upstream writer.
+4. Compose / validate the **`files`** map from on-disk JSON. Deploy adds a
+   quality evaluation node for each product that has effective rules and no
+   declared `quality-rules` node. Include `quality-rules/{id}.json` only to
+   choose that node, or when deploy warns it could not add one.
 5. **`save_workflow_bundle`** (`dry_run: true` first, then persist).
 6. `get_data_product` / `get_lexicon` to verify; `update_data_product` as
    needed.
@@ -90,7 +91,7 @@ this sequence. Do **not** call `create_data_product`.
 | 1             | Connect external system (if needed)            | `connect-external-system` → `connector_id` + samples                                                                                                                                           |
 | 2             | Design desired output schema + provenance      | `data-product-modeling` (design only — no MCP create)                                                                                                                                          |
 | 3             | Read entity types                              | `get_entity_schemas` (`pattern`: `ingestion` \| `enrichment` \| `delivery`)                                                                                                                    |
-| 4             | Compose full `files` map **from on-disk JSON** | `workflow.json`, Trigger `connections/`, `transformations/`, `data-products/{id}.json`, and one `quality-rules/{id}.json` node when the product has effective rules                            |
+| 4             | Compose full `files` map **from on-disk JSON** | `workflow.json`, Trigger `connections/`, `transformations/`, `data-products/{id}.json`. Declare `quality-rules/{id}.json` only to choose the node, or when deploy warns                        |
 | 5             | Validate + persist bundle                      | `save_workflow_bundle` (`dry_run: true` → fix → `dry_run: false`)                                                                                                                              |
 | 6             | Deploy to instance                             | `deploy_workflow` or `deploy_project` (Flow H)                                                                                                                                                 |
 | 7             | Verify runtime DP and quality                  | `get_data_product` — expect `workflow_id`, `deployment_bindings`, `managed_by: "design-time"`; after the first batch, `get_quality_score` must show a measured metric when rules are effective |

@@ -111,16 +111,19 @@ product's shape and field meaning is **`define-data-product-shape`**
    `metric_type` or `rule_name`). It returns `passed` (`score >= threshold`),
    `failed` (`score < threshold`), or `missing_measurement` when no live
    measurement exists yet or the rule is not product-owned (Council/domain
-   rules). It does not dry-run sample records before deployment — deploy the
-   `quality-rules/{id}.json` evaluator node and let live data flow first.
+   rules). It does not dry-run sample records before deployment. Deploy the
+   producing workflow and let live data flow first.
 
-Catalog rules are definitions, not runtime evaluators. To measure them on live
-data, the workflow that produces the data product must include and deploy one
-`quality-rules/{id}.json` node for that product. The node reads the product's
-output queue and evaluates the effective inherited and product-owned rules;
-without it, `get_quality_score` remains unmeasured and the Quality tab shows
-**Never**. Follow **`data-workflows` → Quality evaluation node (required for
-live quality)**, deploy, send a batch, and confirm a measured score.
+Catalog rules are definitions, not runtime evaluators. When the product has
+enabled, unsuppressed effective rules and no declared quality-rules node, deploy
+synthesizes one in the deployment. The workspace stays unchanged. The node reads
+the product's output queue and evaluates the effective inherited and
+product-owned rules. Declare `quality-rules/{id}.json` only to choose the node,
+or when deploy warns that it could not add one. Without a running evaluator,
+`get_quality_score` remains unmeasured and the Quality tab shows **Never**.
+Follow **`data-workflows` → Quality evaluation node**, deploy, send a batch, and
+confirm a measured score. If the workflow was deployed before this subscription,
+deploy again before measurements start.
 
 ### Flow — Live inheritance and the quality-rules gate
 
@@ -139,9 +142,12 @@ Rules inherit live **Data Council → domain ancestors → product**.
   Timeliness threshold is 95 on standard and strict.
 - A failed effective-rules lookup throws. Readiness does not substitute a 3-rule
   or 80% gate.
-- `awaiting_live_measurement` does not prove an evaluator is deployed. Check the
-  producing workflow for `quality-rules/{id}.json`; catalog or Council rules
-  alone never run.
+- `awaiting_live_measurement` does not prove an evaluator is deployed. Deploy
+  the producing workflow. The evaluator is in that deployment when the product
+  has effective rules and the writer is unambiguous. A workspace file is
+  required only when you choose the node or deploy warns that it could not add
+  one. A synthesized evaluator exists only in the deployment. Catalog or Council
+  rules alone never run.
 
 ## MCP mapping
 

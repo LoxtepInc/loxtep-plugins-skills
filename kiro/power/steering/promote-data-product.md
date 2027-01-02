@@ -35,14 +35,18 @@
    `silver`; Ready / `lineage-exists` only appears for `target_tier: gold`.
 3. Remediate **required** (blocking) gates first — each unsatisfied prerequisite
    carries `guidance` pointing at the PKO step/skill that clears it
-   - If readiness reports `no_quality_evaluator_deployed`, add and deploy one
-     `quality-rules/{id}.json` node for the product in its producing workflow
-     via **`data-workflows`**. If an older response only reports
-     `awaiting_live_measurement: true`, do not call quality done: first verify
-     that evaluator node exists. Report a missing node plainly as **no live
-     quality evaluator yet**, then deploy it and confirm a measured score after
-     the next batch. An existing evaluator with no metrics is deployed and
-     waiting for traffic.
+   - If readiness reports `no_quality_evaluator_deployed`, deploy the producing
+     workflow so synthesis can add an evaluator in that deployment. Follow
+     **`data-workflows` → Quality evaluation node**. Declare and deploy
+     `quality-rules/{id}.json` only when deploy warns that it could not add one,
+     or when you want to choose the node. If an older response only reports
+     `awaiting_live_measurement: true`, do not call quality done. **No live
+     quality evaluator yet** applies when deploy warned that it could not add
+     one, or when the producing workflow has not been deployed again. A missing
+     workspace file after synthesis has run is expected: the synthesized
+     evaluator exists only in the deployment. Confirm a measured score after the
+     next batch. An existing evaluator with no metrics is deployed and waiting
+     for traffic.
 4. Offer **advisory** gates as suggestions. They improve AI-readiness. Grain,
    cardinality, and temporal mode are suggestions at In Progress and block Ready
    when the org policy blocks them. `metric-grain-alignment` stays advisory. A
@@ -146,16 +150,19 @@
   baseline data product trigger (`event_stream`). An outbound delivery workflow
   is optional and is **not** required to reach Ready.
 - The Ready decision and a workflow deployment are separate. Promote when
-  `get_promotion_readiness` shows the required gates satisfied. Step 3 still
-  deploys a quality evaluator when readiness reports
-  `no_quality_evaluator_deployed`. That deploy starts measurement. It is not a
-  Ready gate.
-- `awaiting_live_measurement: true` leaves the quality gate satisfied. Confirm
-  the evaluator node exists before calling quality done. A missing node is no
-  live quality evaluator yet. An existing evaluator with no metrics is waiting
-  for traffic: the score arrives after the deployed workflow processes a batch,
-  and readiness then reads it. A measured score below that rule's threshold
-  blocks Ready.
+  `get_promotion_readiness` shows the required gates satisfied. Step 3 deploys
+  the producing workflow when readiness reports `no_quality_evaluator_deployed`,
+  so synthesis can add an evaluator in that deployment. Declare a file only when
+  deploy warns that it could not add one. That deploy starts measurement. It is
+  not a Ready gate.
+- `awaiting_live_measurement: true` leaves the quality gate satisfied. **No live
+  quality evaluator yet** applies when deploy warned that it could not add one,
+  or when the producing workflow has not been deployed again. A missing
+  workspace file is expected once synthesis has run, because the synthesized
+  evaluator exists only in the deployment. An evaluator with no metrics is
+  waiting for traffic: the score arrives after the deployed workflow processes a
+  batch, and readiness then reads it. A measured score below that rule's
+  threshold blocks Ready.
 - Which gates block is **per organization** (governance tier + per-policy
   `blocks_promotion`). Never assume the full checklist is mandatory; read
   `required` on each prerequisite

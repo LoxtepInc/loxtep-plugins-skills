@@ -191,16 +191,35 @@ workflows/{workflow_id}/
 Full payload and the approval-node contract:
 [references/bundle-example.md](references/bundle-example.md).
 
-### Quality evaluation node (required for live quality)
+### Quality evaluation node
 
 Catalog and Data Council quality rules are definitions; they do not run by
-themselves. Every workflow that produces a data product with effective quality
-rules needs one `quality-rules/{id}.json` node for that product. Set
-`data_product_id`, `workflow_id`, `project_id`, `organization_id`, and point
-`upstream_entity_id` / `upstream_entity_type` at the node that writes the
-product's output queue. One node covers all of the product's effective rules.
-After deploy, send a batch and confirm `get_quality_score` has a measured
-metric. **Never** on the Quality tab means the evaluator is not running.
+themselves. For each data product in the deployed workflow, if it has enabled,
+unsuppressed effective rules and no declared `quality-rules` node for that
+product, deploy synthesizes one in memory. The workspace is unchanged. The node
+id comes from the workflow id and the data product id.
+
+If the writer of the product's output queue cannot be identified unambiguously,
+deploy adds no node and adds a warning that names the file to add. If that
+generated node id is already declared, deploy adds no node and no warning.
+
+Declare `quality-rules/{id}.json` yourself only when you want to choose the
+node, or when deploy warns that it could not add one. On that file set
+`quality_rule_id`, `data_product_id`, `workflow_id`, `project_id`, and
+`organization_id`, and point `upstream_entity_id` / `upstream_entity_type` at
+the node that writes the product's output queue. One node covers all of the
+product's effective rules. Set `rules` to `{}` to subscribe to those rules.
+Deploy fills them into the running node and leaves the saved file unchanged. A
+`rules` object also subscribes when every key is `effective_rules`,
+`effective_version`, or `rules_data_product_id`, and the node does not already
+name a concrete rule (top-level `rule_type` `single_value`, a trimmed condition,
+a finite threshold, a schema, a field, a non-empty constraints list, or a
+non-empty `effective_rules` list). Any other key leaves the node as authored.
+Deploy copies the effective set only when both `quality_rule_id` and
+`data_product_id` are set. After deploy, send a batch and confirm
+`get_quality_score` has a measured metric. **Never** on the Quality tab means
+the evaluator is not running. If you deployed before this subscription behavior,
+deploy again before measurements start.
 
 ### Data products come from the bundle
 
@@ -254,17 +273,17 @@ deploy; grant changes need a redeploy.
 
 ### Flow J — Ingestion data product (workflow-first)
 
-| Step | Action                                                                                                                                            |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | `get_project` → repo-led or hosted (checklist)                                                                                                    |
-| 1    | `connect-external-system` → `connector_id` (+ samples if authorized)                                                                              |
-| 2    | Design the output (`data-product-modeling`, design only)                                                                                          |
-| 3    | `get_entity_schemas`                                                                                                                              |
-| 4    | Files on disk: `workflow.json`, Trigger connection, transforms, `data-products/{id}.json`, one `quality-rules/{id}.json` when rules are effective |
-| 5    | Repo-led: dry run → lint → commit → push → sync. Hosted: dry run → persist                                                                        |
-| 6    | `deploy_workflow`                                                                                                                                 |
-| 7    | `get_data_product` shows `workflow_id` + `deployment_bindings`; `get_quality_score` measured after the first batch                                |
-| 8    | Shape and meaning: **`define-data-product-shape`**                                                                                                |
+| Step | Action                                                                                                                                                                     |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | `get_project` → repo-led or hosted (checklist)                                                                                                                             |
+| 1    | `connect-external-system` → `connector_id` (+ samples if authorized)                                                                                                       |
+| 2    | Design the output (`data-product-modeling`, design only)                                                                                                                   |
+| 3    | `get_entity_schemas`                                                                                                                                                       |
+| 4    | Files on disk: `workflow.json`, Trigger connection, transforms, `data-products/{id}.json`. Declare `quality-rules/{id}.json` only to choose the node, or when deploy warns |
+| 5    | Repo-led: dry run → lint → commit → push → sync. Hosted: dry run → persist                                                                                                 |
+| 6    | `deploy_workflow`                                                                                                                                                          |
+| 7    | `get_data_product` shows `workflow_id` + `deployment_bindings`; `get_quality_score` measured after the first batch                                                         |
+| 8    | Shape and meaning: **`define-data-product-shape`**                                                                                                                         |
 
 ## Flow H — Deploy
 
@@ -279,9 +298,18 @@ With no instance selected, deploy and Observe are refused with
 2. `loxtep_build` → `deploy_workflow` (`project_id`, `workflow_id`,
    `instance_id`) for one workflow; `deploy_project` for a first deploy or
    several changed workflows (it snapshots the project).
-3. `loxtep_observe` → `get_deployment` until `deployed` or `failed`. Follow
-   **`loxtep-deployments`** polling rules. `deploy_project` is async; poll
-   `list_deployments` by each `workflow_id` and the same `instance_id`.
+3. For a `deploy_workflow` id, `loxtep_observe` → `get_deployment` until
+   `deployed` or `failed`. Follow **`loxtep-deployments`** polling rules.
+   `deploy_project` returns either an existing `deployments` row id or a project
+   deploy run id. When `force_redeploy` is false (the default) and the project
+   and instance already have a `pending` or `in_progress` `deployments` row, it
+   returns that row's id with the message
+   `A deployment is already in progress. Use force_redeploy: true to override, or poll this deployment_id for status.`
+   Poll that id with MCP `get_deployment`. Otherwise it returns a
+   `project_deploy` run id. MCP `get_deployment` does not resolve a run id and
+   returns `Deployment not found`. Poll the run id with REST GET or CLI
+   `loxtep deployments get`, and poll `list_deployments` by each `workflow_id`
+   and the same `instance_id` once workflows are submitted.
 4. `loxtep_build` → `get_runtime_mapping` for bots and queues.
 5. SDK writes only after deploy (**`loxtep-sdk`**).
 
@@ -299,7 +327,9 @@ products, per-instance connection bindings), never by sharing one runtime:
 - **`patch_workflow_graph` for a new flow** — refused `NEW_FLOW_PATCH`. Use
   `get_entity_schemas` → `save_workflow_bundle`.
 - **Missing `project_id`** on project-scoped calls.
-- **Quality rules alone never run** — add and deploy the evaluator node.
+- **Quality rules alone never run** — deploy the producing workflow. Deploy adds
+  an evaluator when the product has effective rules and none is declared.
+  Declare one only to choose the node, or when deploy warns it could not.
 - **`workflow_type: "consumption"`** — removed. Use `delivery`.
 - **SDK writes before deploy** — fail by design.
 - **Enrichment before its source** — deploy the producing workflow first and
