@@ -75,28 +75,35 @@ or `field_control_change` / `field_bindings` / `shape_document_repair` detail.
    `schema.field_controls`, and `governance.pii_fields`.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings. Semantic bindings do not write `schema.key`. Map
-   each field with its full Shape path (`patch_context.account_key`,
-   `items[].sku`), not the last segment. A bare name is accepted only when one
-   field has that leaf. Several matches throw and name each full path. Once a
-   shape is applied, `submit_semantic_bindings_proposal`,
+   each field with its full Shape path. Leaves are `patch_context.account_key`
+   and `items[].sku`. A declared nested object (a JSON Schema property with
+   child properties) is its own path: `context`, `context.source_position`,
+   `items[].details`, stored separately from `context.source_position.path` and
+   `items[].details.code`. Several leaf matches throw and name each full path.
+   Once a shape is applied, `submit_semantic_bindings_proposal`,
    `revise_semantic_bindings_proposal`, and `approve_definition_proposal` (REST
    `POST /semantic-layer/product-definition`,
    `PUT /semantic-layer/semantic-proposals/{id}`, and
    `POST /semantic-layer/product-definition` with `"action": "approve"`)
    validate mapped fields against the current applied shape with the same path
-   lookup as apply. An exact schema path wins. A bare name (no `.`) matches only
-   when one field has that leaf. A dotted path that is not a schema path does
-   not fall back to a same-leaf field. Missing fields or ambiguous bare names
-   are refused with `unknown_fields` (HTTP 409 on REST). The message names every
-   missing field
+   lookup as apply. An exact path wins, including a declared container. A
+   container is addressable only by that exact path. A bare name (no `.`)
+   matches only when one leaf has that name. `source_position` alone is not
+   found. A dotted path is accepted only when it is that exact path.
+   `items.details` is not found when the schema path is `items[].details`.
+   `context.literal` is not found when the property name is `literal.key`.
+   Missing fields or ambiguous bare names are refused with `unknown_fields`
+   (HTTP 409 on REST). The message names every missing field
    (`These fields are not in the applied shape: …. Remove them, or add them with submit_shape_proposal and have that applied first.`),
    every ambiguous bare name
    (`"<name>" matches <candidates>. Use the full path.`), and lists the
-   available fields (`Available fields: …`). Approve runs that same check and
-   refuses without recording approval, leaving the approval request `pending` so
-   it can still be sent back or revised. A refused revision leaves the current
-   revision open for review (disposition and the approval request stay
-   `pending`). With no applied shape, submissions are still accepted.
+   available fields (`Available fields: …`), including declared container paths
+   and leaves. Concept match suggestions still list leaves only. Approve runs
+   that same check and refuses without recording approval, leaving the approval
+   request `pending` so it can still be sent back or revised. A refused revision
+   leaves the current revision open for review (disposition and the approval
+   request stay `pending`). With no applied shape, submissions are still
+   accepted.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` next to `catalog_snapshot`. Each row has `accepted_path`
    (the path you sent, with a `$.` root removed) and `materialized_path` (the

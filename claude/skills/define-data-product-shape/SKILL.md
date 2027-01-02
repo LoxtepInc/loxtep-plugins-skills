@@ -92,9 +92,12 @@ separate.
    it in place and does not create another shape.
 7. `submit_semantic_bindings_proposal` separately. Shape approval does not
    accept ontology mappings, and semantic bindings do not write `schema.key`.
-   Map each field with its full Shape path (`patch_context.account_key`,
-   `items[].sku`), not the last segment. Word the rationale, uncertainty and
-   gaps for the approver, as in step 4.
+   Map each field with its full Shape path. Leaves are
+   `patch_context.account_key` and `items[].sku`. A declared nested object is
+   also a path (`context`, `context.source_position`, `items[].details`), stored
+   separately from its children. A name with no `.` matches a leaf only when it
+   is not already that exact path. Word the rationale, uncertainty, and gaps for
+   the approver, as in step 4.
 8. Approve that revision, then apply it. The apply result includes
    `field_bindings` (`accepted_path`, `materialized_path`) next to
    `catalog_snapshot`.

@@ -153,22 +153,30 @@ Lineage:
 Term names go in `field_glossary_terms`. `field_glossary_map` maps a Shape
 field's full path to one concept URI, the same form concept bindings write
 (`https://schema.org/identifier`, `https://schema.org/email`). The key is not
-the last segment. A nested object is `patch_context.account_key`. An array item
-is `items[].sku`. A leading `$.` is removed, so `$.customer.email` is stored as
-`customer.email`. Lists in `field_glossary_map` are refused.
+the last segment. A nested leaf is `patch_context.account_key`. An array item is
+`items[].sku`. A declared nested object (a JSON Schema property with child
+properties) is its own key: `context`, `context.source_position`,
+`items[].details`, alongside `context.source_position.path` and
+`items[].details.code`. Parent and child can both be bound. A leading `$.` is
+removed, so `$.customer.email` is stored as `customer.email`. Lists in
+`field_glossary_map` are refused.
 
-Bind that full path. Resolution checks the schema path first. A bare name (no
-`.`) is accepted only when exactly one field has that leaf, and the stored key
-is still the full path. `account_key` with both `patch_context.account_key` and
-`billing.account_key` throws:
+Bind that full path. Resolution checks the exact path first, including a
+declared container. A container is addressable only by that exact path. A bare
+name (no `.`) is accepted only when exactly one leaf has that name, and the
+stored key is still the full path. `source_position` alone is not found.
+`account_key` with both `patch_context.account_key` and `billing.account_key`
+throws:
 
 `applyFieldConceptBinding: field "account_key" is ambiguous in the data product schema; it could be: patch_context.account_key, billing.account_key. Bind the full path.`
 
-A dotted path that is not a schema path does not fall back to a field with the
-same leaf. `patch_context.account_key` against a field named only `account_key`
-fails as not found, and `Available fields` lists the full paths. A bind rewrites
-only the key being bound. Other keys, including a stale key for a field that
-left the Shape, stay until
+A dotted path is accepted only when it is that exact path. `items.details` is
+not found when the schema path is `items[].details`. `context.literal` is not
+found when the property name is `literal.key`. `patch_context.account_key`
+against a field named only `account_key` fails as not found. `Available fields`
+lists declared container paths and leaf paths. Concept match suggestions still
+list leaves only. A bind rewrites only the key being bound. Other keys,
+including a stale key for a field that left the Shape, stay until
 `POST /semantic-layer/migrations/field-concept-bindings-backfill` with
 `"mode": "rekey_glossary_maps"`. That call dry-runs unless `"dry_run": false`. A
 non-dry-run writes nothing when any scanned key is unresolved
@@ -203,8 +211,10 @@ accepted proposals and does not re-key the map.
 ```
 
 `patch_context.account_key` and `items[].sku` are the paths the binding tests
-store. `https://schema.org/sku` is the concept-URI value shape; that exact URI
-is not the fixture in the array-path test.
+store. The summarized-shape test also stores `context`,
+`context.source_position`, `context.source_position.path`, `items[].details`,
+and `items[].details.code` together. `https://schema.org/sku` is the concept-URI
+value shape; that exact URI is not the fixture in the array-path test.
 
 ---
 

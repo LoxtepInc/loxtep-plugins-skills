@@ -110,7 +110,9 @@ sync, then deploy.
 The example's one quality evaluation node covers the `orders` product's
 effective rules. It reads the same connection output queue named by the product
 and records live measurements; do not create one workflow node per inherited
-catalog rule.
+catalog rule. `rules: {}` means use that product's effective rules. Deploy fills
+them into the running node and leaves the saved file unchanged. Deploy an older
+workflow again before those measurements start.
 
 **Rules:**
 

@@ -91,7 +91,8 @@ mismatch: [references/environment-key.md](references/environment-key.md).
    `instance_id`). Prefer this for a one-workflow change.
 3. `deploy_project` — deploy the whole project (first deploy, or several changed
    workflows). It snapshots the project.
-4. `get_deployment` — poll the id this turn's deploy returned (rules below).
+4. Poll the id this turn's deploy returned (rules below). `get_deployment`
+   resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.
 
 Deploys scan the instance's existing bots and adopt in-scope ones. If a deploy
@@ -145,10 +146,12 @@ not reverse persisted schema or data changes.
 
 ## Deployment status polling rules
 
-- Only `get_deployment` the `deployment_id` returned by **this turn's**
-  `deploy_workflow` or `deploy_project`. Never probe guessed, historical, or
-  listed ids. No parallel polling of several ids unless each came from a deploy
-  in this turn.
+- Only poll the `deployment_id` returned by **this turn's** `deploy_workflow` or
+  `deploy_project`. Never probe guessed, historical, or listed ids. No parallel
+  polling of several ids unless each came from a deploy in this turn.
+  `get_deployment` resolves a `deploy_workflow` id, and a `deploy_project` id
+  only when that call returned an existing `deployments` row (see the
+  `deploy_project` pitfall). It does not resolve a project deploy run id.
 - `deploy_workflow` responds `requested`; the row moves `pending` →
   `in_progress` → `deployed` or `failed`. The id is pollable at once.
 - While `pending` / `in_progress`, back off **30s**, **60s**, **120s**, then
@@ -156,9 +159,25 @@ not reverse persisted schema or data changes.
 - A row that never started within 15 minutes is stored `failed` with
   `failure_reason: never_started_pending`. An older request replaced in the same
   batch is `failed` with `superseded_in_batch`; poll the kept id. You may
-  resubmit after either.
-- On `not_found` for a just-returned id: back off 30s, 60s, 120s, then **stop**
-  and report it as a platform fault. Do not redeploy to "fix" it.
+  resubmit after either. That never-started check is for a `deployments` row. It
+  does not apply to a project deploy run id.
+- A project deploy run id (`run_id` / `deployment_id` from
+  `POST /workflows/projects/{id}/deploy`) is not a `deployments` row. REST
+  `GET /workflows/deployments/{deployment_id}` and CLI `loxtep deployments get`
+  store it `failed` when the `project_deploy` run is still `in_progress`,
+  `result.workflows_submitted` is missing, not an array, or empty, and
+  `requested_at` (else `created_at`) is at least 15 minutes old. `data.status`
+  is `failed` and `data.error` is the orchestration timeout message. A run that
+  already lists submitted workflows stays `in_progress`. MCP `get_deployment`
+  reads the `deployments` table only and does not resolve that run id, so it
+  does not apply this check. The check runs on that GET. Not run live.
+  Unverified. Full text:
+  [references/deployment-status-polling.md](references/deployment-status-polling.md).
+- On `not_found` for a `deploy_workflow` id this turn just returned: back off
+  30s, 60s, 120s, then **stop** and report it as a platform fault. Do not
+  redeploy to "fix" it. `not_found` on a project deploy run id is the
+  `get_deployment` limit above, not that fault. Poll that id with REST GET or
+  CLI `loxtep deployments get`.
 - Never deploy a workflow again while its deployment is `pending` or
   `in_progress` on that instance (`DEPLOYMENT_IN_PROGRESS`).
 - Always pass full UUIDs.
@@ -176,7 +195,14 @@ Exact read paths, the never-started sweep, and the conflict guard:
   workflow files, then lint → push/sync → `deploy_workflow` → read back. Do not
   rename with `update_workflow`, `update_data_product`, or Observe
   event-settings.
-- **`deploy_project` is async** — poll `list_deployments` by each `workflow_id`
+- **`deploy_project` is async.** REST `POST /workflows/projects/{id}/deploy`
+  returns `run_id` and `deployment_id` (the same run id) with `status`
+  `requested`, or `status` `in_progress` and `joined: true` when it joins a
+  running run. There is no `deployments` row for that id. Poll it with REST GET
+  or CLI `loxtep deployments get` (the stall rule above). MCP `deploy_project`
+  returns `deployment_id`, `status`, and `message` from that body and does not
+  return `run_id` or `joined`. MCP `get_deployment` does not resolve the run id.
+  After workflows are submitted, poll `list_deployments` by each `workflow_id`
   and the same `instance_id`.
 
 Every other pitfall: [references/pitfalls.md](references/pitfalls.md). Managed
