@@ -41,6 +41,12 @@ Pass the instance you are deploying to as `instance_id`. See
 | After changing multiple workflows | `deploy_project`                                            | Deploys the current synced workspace for the workflows in the project together. Does not create a project snapshot.                                                                                                              |
 | Redeploying after a graph change  | `deploy_workflow`                                           | Quick redeploy of just the affected workflow.                                                                                                                                                                                    |
 
+Which workflows `deploy_project` deploys is in **`loxtep-deployments`**, bus bot
+adoption. It leaves out an inactive saved workflow the workspace scan did not
+find. It also skips an entity-index workflow that is neither saved nor found by
+that scan. Active workflows are still submitted when the scan did not find them.
+Unverified.
+
 **Example — deploy_project (full project):**
 
 ```json

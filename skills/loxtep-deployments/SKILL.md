@@ -101,6 +101,7 @@ mismatch: [references/environment-key.md](references/environment-key.md).
 3. `deploy_project` — deploy the whole project (first deploy, or several changed
    workflows). It deploys the current synced workspace. It does not create a
    project snapshot. MCP does not send `version_id`.
+It snapshots the project. Which workflows it deploys is in [bus bot adoption](references/bus-bot-adoption.md).
 4. Poll the id this turn's deploy returned (rules below). `get_deployment`
    resolves a `deploy_workflow` id. It does not resolve a project deploy run id.
 5. `get_runtime_mapping` — inspect how the workflow maps to bots and queues.

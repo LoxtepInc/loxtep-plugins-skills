@@ -53,12 +53,29 @@ deploy keep their bots, running or intentionally paused, and this deploy does
 not deploy them. A bot that is already paused and archived is left alone. The
 archive sets the bot paused and archived. Bots of other projects, and bots with
 no project or workflow id, are left unchanged.
+When you run `deploy_project`, it selects workflows from the project's entity index. If that index is empty, it selects all saved workflows that are not deleted. It then skips:
 
-If the project catalog has no workflows, the project deploy still records
-adopted workflows and archives nothing. The run finishes with reason
-`no_workflows`. `get_deployment` on that project run reports status `failed` and
-`error` `no_workflows`. Adopted rows can still appear in `list_deployments` with
-status `deployed`.
+- A saved workflow with status `inactive` that the adoption scan did not find in
+  the project workspace.
+- An entity-index workflow that is neither saved (non-deleted) nor found by that
+  scan.
+
+Skipped workflows get no workflow deploy. The deploy still submits active
+workflows that the scan did not find.
+
+A project deploy preserves a bot if its workflow was submitted, is saved (not
+deleted), was adopted, or is in the project workspace. This includes all saved
+workflows the deploy leaves out, including skipped inactive workflows: their
+bots stay running or paused as before. It pauses and archives any other bot of
+that project, unless the bot is already paused and archived. Bots of other
+projects, and bots with no project or workflow id, are left unchanged.
+Unverified.
+
+If no workflow remains to deploy, including when every workflow was skipped or
+the project has none, the project deploy still records adopted workflows and
+archives nothing. The run finishes with reason `no_workflows`. `get_deployment`
+on that project run reports status `failed` and `error` `no_workflows`. Adopted
+rows can still appear in `list_deployments` with status `deployed`. Unverified.
 
 If the bot list cannot be read, a bot's settings are malformed, or the workspace
 read fails, the deploy fails and nothing is archived. On a project deploy run,
